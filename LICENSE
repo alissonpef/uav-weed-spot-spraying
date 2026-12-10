@@ -1,0 +1,28 @@
+Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
+
+Copyright (c) 2026 The Authors / VISIA Lab (UFSC) & Global Drones.
+
+This repository — including source code, evaluation scripts, dataset tiles,
+ground-truth annotations, model predictions, and figures — is licensed strictly
+for academic, educational, and non-commercial research purposes under the
+Creative Commons Attribution-NonCommercial 4.0 International License:
+
+    https://creativecommons.org/licenses/by-nc/4.0/legalcode
+
+You are free to:
+  - Share — copy and redistribute the material in any medium or format
+  - Adapt — remix, transform, and build upon the material
+
+Under the following terms:
+  - Attribution — You must give appropriate credit by citing the associated
+    paper (see README.md), provide a link to the license, and indicate if
+    changes were made.
+  - NonCommercial — You may NOT use, reproduce, redistribute, or deploy any
+    part of this material (code, dataset, annotations, predictions, weights,
+    or figures) for commercial purposes without prior written authorization
+    from the authors and Global Drones.
+
+Third-party notice (Ultralytics YOLO):
+  - Trained model weights are not distributed in this repository. Anyone who
+    trains or runs models with Ultralytics YOLO using this code must follow the
+    GNU Affero General Public License v3.0 (AGPL-3.0) of that library.
