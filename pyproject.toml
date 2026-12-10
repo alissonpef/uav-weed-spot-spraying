@@ -1,0 +1,54 @@
+[project]
+name = "castor-eval"
+version = "0.2.0"
+description = "Per-plant, field-scale evaluation of castor bean mapping in sugarcane (IGARSS 2027 supplementary material)."
+readme = "README.md"
+license = "CC-BY-NC-4.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.4.6",
+    "shapely>=2.2.0",
+]
+
+[project.urls]
+Repository = "https://github.com/alissonpef/uav-weed-spot-spraying"
+Issues = "https://github.com/alissonpef/uav-weed-spot-spraying/issues"
+
+[project.optional-dependencies]
+predict = [
+    "ultralytics>=8.4.155",
+]
+
+polygons = [
+    "pyproj>=3.7.0",
+]
+
+[project.scripts]
+castor-eval = "castor_eval.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
