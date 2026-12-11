@@ -1,5 +1,7 @@
-# Private project artifacts (full datasets, all weights, reports): kept local only.
+# Private project artifacts (full datasets, all weights, reports, orthomosaics): kept local only.
 local/
+*.tif
+*.tiff
 
 # Python and tooling
 __pycache__/
