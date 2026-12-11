@@ -17,6 +17,6 @@ The imagery and models of the grids are not in the package. To score each zone, 
 uv run castor-eval zone-table
 ```
 
-The command computes CR@60, CR@90 and W (m² of treated clean area per annotated plant) for each run and prints the mean over seeds per model, strategy and grid. CR@k and W follow the definitions in [`castor_eval/zones.py`](../../src/castor_eval/zones.py).
+The command computes TR@60, TR@90 and W (m² of treated clean area per annotated plant) for each run and prints the mean over seeds per model, strategy and grid. TR@k and W follow the definitions in [`castor_eval/zones.py`](../../src/castor_eval/zones.py).
 
 License: [CC BY-NC 4.0](../../LICENSE).
