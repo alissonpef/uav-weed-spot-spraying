@@ -160,7 +160,7 @@ def _recall_line(evaluations: Sequence[ZoneEvaluation], k: float, n_resamples: i
     runs: list[BlockedRun] = [e.recall_blocks(k) for e in evaluations]
     interval = seed_mean_interval(runs, n_resamples=n_resamples)
     return (
-        f"CR@{round(100 * k)} {_mean_sd(values)}%  "
+        f"TR@{round(100 * k)} {_mean_sd(values)}%  "
         f"95% CI of the mean [{interval.low_pp:.1f}; {interval.high_pp:.1f}]"
     )
 
@@ -173,11 +173,17 @@ def _format_zone(evaluations: Sequence[ZoneEvaluation], n_resamples: int) -> lis
         f"W {_mean_sd([e.clean_m2_per_plant for e in evaluations], 2)} m² per plant "
         f"({_mean_sd([e.clean_pct_of_zone for e in evaluations])}% of the zone)"
     )
+    lines.append(
+        f"Area {_mean_sd([e.sprayed_pct_of_footprint for e in evaluations], 2)}%  "
+        f"Waste {_mean_sd([e.clean_pct_of_footprint for e in evaluations], 2)}%  "
+        f"Missed {_mean_sd([e.missed_pct_of_plants for e in evaluations], 2)}%  "
+        f"Dice {_mean_sd([e.dice_micro for e in evaluations], 3)}"
+    )
     return lines
 
 
 def cmd_zone(args: argparse.Namespace) -> None:
-    """Build the zone of each seed and print CR@k, W and, optionally, the MRR polygons."""
+    """Build the zone of each seed and print TR@k, W and, optionally, the MRR polygons."""
     plants = load_plants(args.dataset / "plants.geojson")
     footprints = footprints_by_map(load_tiles(args.dataset / "tiles.csv"))
     excluded = load_excluded(args.dataset / "excluded_plants.geojson")
@@ -192,8 +198,8 @@ def cmd_zone(args: argparse.Namespace) -> None:
     ]
     for prediction_set, evaluation in zip(sets, evaluations, strict=True):
         print(
-            f"{prediction_set.run_id}: CR@60 {100 * evaluation.coverage_recall(0.6):.1f}%  "
-            f"CR@90 {100 * evaluation.coverage_recall(0.9):.1f}%  "
+            f"{prediction_set.run_id}: TR@60 {100 * evaluation.coverage_recall(0.6):.1f}%  "
+            f"TR@90 {100 * evaluation.coverage_recall(0.9):.1f}%  "
             f"zone {evaluation.zone_area_m2:.0f} m²  "
             f"W {evaluation.clean_m2_per_plant:.2f} m²/plant"
         )
@@ -237,7 +243,7 @@ def _report_polygons(
 
 
 def cmd_zone_table(args: argparse.Namespace) -> None:
-    """Score the published zones and print CR@60, CR@90 and W per model, strategy and grid."""
+    """Score the published zones and print TR@60, TR@90 and W per model, strategy and grid."""
     groups: dict[tuple[str, str], dict[int, list[ZoneEvaluation]]] = defaultdict(dict)
     grids: dict[int, tuple[list[Plant], dict[str, BaseGeometry], dict[str, list[BaseGeometry]]]]
     grids = {}
@@ -256,7 +262,7 @@ def cmd_zone_table(args: argparse.Namespace) -> None:
         layer = load_zone_layer(args.zones_dir / f"{row['zone_id']}.geojson.gz")
         evaluation = score_zone(layer.zones, plants, footprints, excluded=excluded)
         groups[(row["model"], row["strategy"])].setdefault(size, []).append(evaluation)
-    print("model | strategy | grid: CR@60, CR@90 (%) and W (m² per plant), mean over seeds")
+    print("model | strategy | grid: TR@60, TR@90 (%) and W (m² per plant), mean over seeds")
     for (model, strategy), by_size in sorted(groups.items()):
         cells = []
         for size, evaluations in sorted(by_size.items()):
@@ -305,7 +311,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _add_zone_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     zone = commands.add_parser(
-        "zone", help="Spray zone from the predictions (CR@k, W and, optionally, MRR)."
+        "zone", help="Spray zone from the predictions (TR@k, W and, optionally, MRR)."
     )
     zone.add_argument("predictions", type=Path, nargs="+")
     zone.add_argument("--radius", type=float, default=1.5, help="Dilation radius (m).")

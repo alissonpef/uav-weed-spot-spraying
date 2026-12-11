@@ -5,10 +5,10 @@ Pipeline zone (strategy E3, dilate after inference), per map:
 with P_j the stitched predictions, B_r the disc of radius r and F the evaluated area.
 
 Evaluation, against the ORIGINAL ground-truth polygons (G_i):
-    C_i = |G_i ∩ Z| / |G_i|,   CR@k = fraction of plants with C_i >= k
+    C_i = |G_i ∩ Z| / |G_i|,   TR@k = fraction of plants with C_i >= k
     W   = |Z \\ U(H_l ⊕ B_r)| / N   (m² of clean area sprayed per annotated plant)
 where N is the number of evaluated plants and H_l also includes the real castor plants outside
-the ground truth (`excluded_plants.geojson`): they are left out of CR@k and N, but spraying a
+the ground truth (`excluded_plants.geojson`): they are left out of TR@k and N, but spraying a
 real castor plant is not waste, so their surroundings are protected.
 """
 
@@ -51,7 +51,7 @@ class ZoneLayer:
 
 @dataclass(frozen=True)
 class ZoneRecall:
-    """Plants reached (C_i >= k) and plants per block, for the CR@k bootstrap."""
+    """Plants reached (C_i >= k) and plants per block, for the TR@k bootstrap."""
 
     blocks: dict[BlockKey, tuple[int, int]]
 
@@ -60,7 +60,7 @@ class ZoneRecall:
         return self.blocks
 
     def statistic(self, summed: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
-        """CR@k (fraction from 0 to 1) of the summed counts (reached, plants)."""
+        """TR@k (fraction from 0 to 1) of the summed counts (reached, plants)."""
         hits, total = summed[..., 0], summed[..., 1]
         return np.divide(hits, total, out=np.zeros_like(hits), where=total > 0)
 
@@ -80,14 +80,22 @@ class ZoneEvaluation:
     clean_area_m2: float
     footprint_area_m2: float
     n_zone_parts: int
+    plant_area_m2: float = 0.0
+    missed_plant_area_m2: float = 0.0
+    protected_area_m2: float = 0.0
+    hit_protected_area_m2: float = 0.0
 
     @property
     def n_plants(self) -> int:
         return len(self.plant_keys)
 
     def coverage_recall(self, k: float) -> float:
-        """CR@k (coverage recall): fraction of plants with at least `k` of the crown in the zone."""
+        """TR@k / TR@k: fraction of plants with at least `k` of the crown in the zone."""
         return float(np.mean(self.coverages >= k)) if self.n_plants else 0.0
+
+    def target_recall(self, k: float) -> float:
+        """TR@k alias for `coverage_recall(k)` (COMPAG spraying-zone convention)."""
+        return self.coverage_recall(k)
 
     @property
     def zone_m2_per_plant(self) -> float:
@@ -105,12 +113,48 @@ class ZoneEvaluation:
         return 100.0 * self.clean_area_m2 / self.zone_area_m2 if self.zone_area_m2 else 0.0
 
     @property
+    def sprayed_pct_of_footprint(self) -> float:
+        """Area (%): percentage of the evaluated area covered by the predicted spray zone."""
+        return 100.0 * self.zone_area_m2 / self.footprint_area_m2 if self.footprint_area_m2 else 0.0
+
+    @property
     def clean_pct_of_footprint(self) -> float:
-        """Percentage of the evaluated area that is sprayed clean area."""
-        return 100.0 * self.clean_area_m2 / self.footprint_area_m2
+        """Waste (%): percentage of the evaluated area that is sprayed outside the 1.5 m ring."""
+        return (
+            100.0 * self.clean_area_m2 / self.footprint_area_m2 if self.footprint_area_m2 else 0.0
+        )
+
+    @property
+    def missed_pct_of_plants(self) -> float:
+        """Missed (%): percentage of annotated plant area left uncovered by the zone."""
+        return (
+            100.0 * self.missed_plant_area_m2 / self.plant_area_m2 if self.plant_area_m2 else 0.0
+        )
+
+    @property
+    def dice_micro(self) -> float:
+        """Global Dice (F1) of the predicted zone against the reference 1.5 m ring."""
+        denom = self.zone_area_m2 + self.protected_area_m2
+        return 2.0 * self.hit_protected_area_m2 / denom if denom > 0 else 0.0
+
+    @property
+    def fp_ratio(self) -> float:
+        """False-positive ratio (1 - Precision) of the predicted zone against the 1.5 m ring."""
+        return (
+            1.0 - self.hit_protected_area_m2 / self.zone_area_m2 if self.zone_area_m2 > 0 else 0.0
+        )
+
+    @property
+    def fn_ratio(self) -> float:
+        """False-negative ratio (1 - Recall) of the predicted zone against the 1.5 m ring."""
+        return (
+            1.0 - self.hit_protected_area_m2 / self.protected_area_m2
+            if self.protected_area_m2 > 0
+            else 0.0
+        )
 
     def recall_blocks(self, k: float) -> ZoneRecall:
-        """Plants with C_i >= `k` and plants of each block, for the CR@k bootstrap."""
+        """Plants with C_i >= `k` and plants of each block, for the TR@k bootstrap."""
         blocks: dict[BlockKey, list[int]] = {}
         for key, coverage in zip(self.plant_blocks, self.coverages, strict=True):
             row = blocks.setdefault(key, [0, 0])
@@ -215,7 +259,7 @@ def score_zone(
         plants: Ground-truth plants, with the original polygons.
         footprints_m: Evaluated area of each map.
         excluded: Real castor plants outside the ground truth: protected like the plants, but left
-            out of CR@k and of the plant count.
+            out of TR@k and of the plant count.
         protection_radius_m: Radius of the protected surroundings, in meters; whatever the zone
             covers outside it is clean area (W).
         block_size_m: Side of the bootstrap spatial block, in meters.
@@ -225,24 +269,39 @@ def score_zone(
     coverages: list[float] = []
     blocks: list[BlockKey] = []
     zone_m2 = clean_m2 = 0.0
+    plant_m2 = missed_m2 = 0.0
+    protected_m2 = hit_protected_m2 = 0.0
     n_parts = 0
-    for map_id in footprints_m:
+    for map_id, footprint in footprints_m.items():
         zone = zones.get(map_id)
         map_plants = [p for p in plants if p.map_id == map_id]
         for plant in map_plants:
             keys.append((map_id, plant.plant_id))
             blocks.append(block_key(map_id, plant.geometry_m, block_size_m))
+            area_p = float(plant.geometry_m.area)
             covered = float(plant.geometry_m.intersection(zone).area) if zone is not None else 0.0
-            coverages.append(covered / max(float(plant.geometry_m.area), 1e-12))
-        if zone is None:
-            continue
+            coverages.append(covered / max(area_p, 1e-12))
+            plant_m2 += area_p
+            missed_m2 += max(area_p - covered, 0.0)
         protected_plants = [p.geometry_m for p in map_plants]
         protected_plants += list((excluded or {}).get(map_id, ()))
-        protected = unary_union(
-            [g.buffer(protection_radius_m, quad_segs=quad_segs) for g in protected_plants]
+        protected = (
+            unary_union(
+                [g.buffer(protection_radius_m, quad_segs=quad_segs) for g in protected_plants]
+            ).intersection(footprint)
+            if protected_plants
+            else None
         )
+        if protected is not None and not protected.is_empty:
+            protected_m2 += float(protected.area)
+        if zone is None:
+            continue
         zone_m2 += float(zone.area)
-        clean_m2 += float(zone.difference(protected).area)
+        if protected is not None and not protected.is_empty:
+            clean_m2 += float(zone.difference(protected).area)
+            hit_protected_m2 += float(zone.intersection(protected).area)
+        else:
+            clean_m2 += float(zone.area)
         n_parts += len(getattr(zone, "geoms", [zone]))
     footprint_m2 = sum(float(f.area) for f in footprints_m.values())
     return ZoneEvaluation(
@@ -253,6 +312,10 @@ def score_zone(
         clean_m2,
         footprint_m2,
         n_parts,
+        plant_m2,
+        missed_m2,
+        protected_m2,
+        hit_protected_m2,
     )
 
 

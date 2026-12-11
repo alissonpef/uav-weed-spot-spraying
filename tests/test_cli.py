@@ -109,8 +109,8 @@ def test_zone_reports_recall_and_clean_area(
     argv = ["zone", str(a), str(b), "--dataset", str(dataset_dir), "--protection", "1.6"]
     main([*argv, "--n-resamples", "50"])
     output = capsys.readouterr().out
-    assert "A_S0: CR@60 66.7%  CR@90 66.7%" in output
-    assert "A_S1: CR@60 100.0%  CR@90 100.0%" in output
+    assert "A_S0: TR@60 66.7%  TR@90 66.7%" in output
+    assert "A_S1: TR@60 100.0%  TR@90 100.0%" in output
     assert "Zone with r = 1.5 m, frozen τ (2 seeds, 3 plants)" in output
     assert "plants below 90% in every seed: 0" in output
     assert "W 0.00 ± 0.00 m² per plant" in output
@@ -157,8 +157,8 @@ def test_zone_threshold_override_keeps_low_confidence_plants(
     a = write_predictions(tmp_path / "A_S0.geojson", [HIT_P1, HIT_P2, low_p3], 0.5)
     argv = ["zone", str(a), "--dataset", str(dataset_dir), "--n-resamples", "20"]
     main(argv)
-    assert "A_S0: CR@60 66.7%" in capsys.readouterr().out
+    assert "A_S0: TR@60 66.7%" in capsys.readouterr().out
     main([*argv, "--conf-threshold", "0.1"])
     output = capsys.readouterr().out
-    assert "A_S0: CR@60 100.0%" in output
+    assert "A_S0: TR@60 100.0%" in output
     assert "τ = 0.1" in output

@@ -6,7 +6,7 @@ seed i of B. The statistic is the difference between the seed means; the CI is a
 interval and the p-value comes from a block permutation (A/B swapped with probability 1/2).
 
 Any evaluation that keeps per-block counts works (`BlockedRun`): the strict F1 (TP, FP, FN), the
-merge-tolerant F1 (covered, plants, valid, predictions) and the zone CR@k (plants reached,
+merge-tolerant F1 (covered, plants, valid, predictions) and the zone TR@k (plants reached,
 plants). Each statistic is computed on the summed counts.
 """
 
