@@ -1,0 +1,13 @@
+run_id,model,strategy,seed,throughput_s_per_ha
+yolo26n_e1_t30m_s0,YOLO26n-seg,E1,0,0.88
+yolo26n_e1_t30m_s1,YOLO26n-seg,E1,1,0.885
+yolo26n_e1_t30m_s2,YOLO26n-seg,E1,2,0.897
+yolo26n_e3_t30m_s0,YOLO26n-seg,E3,0,0.882
+yolo26n_e3_t30m_s1,YOLO26n-seg,E3,1,0.911
+yolo26n_e3_t30m_s2,YOLO26n-seg,E3,2,0.932
+resunet50_e1_t30m_s0,ResUNet-50,E1,0,0.472
+resunet50_e1_t30m_s1,ResUNet-50,E1,1,0.486
+resunet50_e1_t30m_s2,ResUNet-50,E1,2,0.479
+resunet50_e3_t30m_s0,ResUNet-50,E3,0,0.513
+resunet50_e3_t30m_s1,ResUNet-50,E3,1,0.544
+resunet50_e3_t30m_s2,ResUNet-50,E3,2,0.589
