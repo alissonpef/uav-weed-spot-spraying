@@ -58,17 +58,3 @@ def test_block_rows_add_up_and_feed_the_bootstrap() -> None:
     assert float(result.statistic(sums.astype(float))) == pytest.approx(c.f1)
     interval = seed_mean_interval([result], n_resamples=100)
     assert interval.estimate_pp == pytest.approx(100 * c.f1)
-
-
-def test_prediction_over_castor_outside_the_ground_truth_is_not_an_error() -> None:
-    # Castor plant outside the ground truth at (10, 10)-(12, 12): predictions over it are ignored.
-    excluded = {"M1": [box(10, 10, 12, 12)]}
-    preds = [_pred((0, 0, 2, 2)), _pred((10, 10, 12, 11.5)), _pred((20, 20, 22, 22))]
-    strict = evaluate_run(preds, PLANTS, FOOTPRINTS, 0.5, excluded=excluded)
-    assert (strict.counts.tp, strict.counts.fp, strict.counts.fn) == (1, 1, 2)
-    assert evaluate_run(preds, PLANTS, FOOTPRINTS, 0.5).counts.fp == 2
-    tolerant = evaluate_tolerant(preds, PLANTS, ["M1"], 0.5, excluded=excluded)
-    assert (tolerant.counts.valid, tolerant.counts.n_predictions) == (1, 2)
-    # Only a third of the prediction over the castor plant: still a false positive.
-    wide = [_pred((10, 10, 16, 12))]
-    assert evaluate_run(wide, PLANTS, FOOTPRINTS, 0.5, excluded=excluded).counts.fp == 1

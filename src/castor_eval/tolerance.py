@@ -5,8 +5,7 @@ positive and 2 misses. Here a plant counts as covered when the kept predictions 
 cover at least `cover_min` of its area, and a prediction counts as valid when at least
 `cover_min` of its area lies over ground-truth plants. Precision = valid / predictions,
 recall = covered / plants. The block of each plant and each prediction is that of its
-representative point, as in the strict rule. An invalid prediction lying at least half over a
-real castor plant outside the ground truth (`excluded_plants.geojson`) is left out of precision.
+representative point, as in the strict rule.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ import numpy.typing as npt
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from castor_eval.evaluation import BlockKey, block_key, over_excluded
+from castor_eval.evaluation import BlockKey, block_key
 from castor_eval.loading import Plant, Prediction
 
 EPS = 1e-9
@@ -91,7 +90,6 @@ def evaluate_tolerant(
     *,
     cover_min: float = 0.5,
     block_size_m: float = 20.0,
-    excluded: Mapping[str, Sequence[BaseGeometry]] | None = None,
 ) -> ToleranceEvaluation:
     """Evaluate one seed with the merge-tolerant rule.
 
@@ -103,8 +101,6 @@ def evaluate_tolerant(
         cover_min: Minimum area fraction (from 0 to 1) for a plant to count as covered and a
             prediction as valid.
         block_size_m: Side of the bootstrap spatial block, in meters.
-        excluded: Real castor plants outside the ground truth, per map; an invalid prediction over
-            them is left out of precision.
 
     Returns:
         Total and per-block counts, and the covered plants as (map, plant_id).
@@ -120,8 +116,6 @@ def evaluate_tolerant(
         map_plants = [p for p in plants if p.map_id == map_id]
         predicted = unary_union(kept) if kept else None
         annotated = unary_union([p.geometry_m for p in map_plants]) if map_plants else None
-        map_excluded = list((excluded or {}).get(map_id, ()))
-        outside = unary_union(map_excluded) if map_excluded else None
         for plant in map_plants:
             row = blocks.setdefault(block_key(map_id, plant.geometry_m, block_size_m), [0] * 4)
             row[1] += 1
@@ -130,8 +124,6 @@ def evaluate_tolerant(
                 covered_ids.add((map_id, plant.plant_id))
         for geometry in kept:
             valid = _fraction_inside(geometry, annotated) >= cover_min
-            if not valid and over_excluded(geometry, outside):
-                continue
             row = blocks.setdefault(block_key(map_id, geometry, block_size_m), [0] * 4)
             row[3] += 1
             row[2] += int(valid)

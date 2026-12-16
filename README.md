@@ -1,674 +1,81 @@
-<a id="readme-top"></a>
+# Castor bean mapping and spot spraying in sugarcane
 
-<!-- PROJECT SHIELDS -->
-<div align="center">
+This repository contains the evaluation code and material for the IGARSS 2027 manuscript. The December 2026 DGX experiment used 10 × 10 m RGB tiles at 1,280 × 1,280 px, 10% overlap, and a 1 m spray margin. Two fields were reserved for blind testing. Of the 208 test tiles, 161 have a castor bean label and 47 have none. Together the tiles cover 1.99 ha after removing overlaps and contain 138 unique annotated castor bean plants.
 
-[![Contributors][contributors-shield]][contributors-url]
-[![Forks][forks-shield]][forks-url]
-[![Stargazers][stars-shield]][stars-url]
-[![Issues][issues-shield]][issues-url]
-[![License: CC BY-NC 4.0][license-shield]][license-url]
-[![LinkedIn][linkedin-shield]][linkedin-url]
+![Observed example from the DGX test set showing the annotated crown, stitched plant map, E3 spray zone and MRR polygon](figures/fig_dgx_flow.png)
 
-</div>
+## Results
 
-<!-- PROJECT HEADER -->
-<br />
-<div align="center">
-  <h1>UAV Weed Mapping &amp; Spot Spraying</h1>
+The 31 completed runs include 30 neural runs and one deterministic index baseline. The strict map table uses the 25 runs evaluated against the original crown outlines. Precision, recall and F1 are percentages. F1 is the mean ± sample standard deviation over three seeds for the neural models. Confidence intervals use 2,000 resamples of 20 × 20 m spatial blocks.
 
-  <p>
-    <strong>Per-plant evaluation and spot-spraying polygon generation for castor bean (<em>Ricinus communis</em>) in sugarcane from drone RGB orthomosaics.</strong>
-  </p>
+| Model | P ↑ | R ↑ | Strict F1 ↑ | 95% CI for F1 | FP/ha ↓ |
+|---|---:|---:|---:|---:|---:|
+| SegFormer MiT-B2 | 86.4 | 76.1 | **80.9 ± 0.4** | 74.4–87.0 | 8.4 |
+| FPN ResNet-50 | **87.8** | 73.2 | 79.8 ± 2.7 | 72.3–86.4 | **7.0** |
+| U-Net RGB | 83.4 | 75.1 | 78.9 ± 3.7 | 71.5–85.7 | 10.4 |
+| YOLO26n-seg | 81.2 | 76.1 | 78.5 ± 2.2 | 72.0–85.2 | 12.4 |
+| U-Net RGB+VARI | 73.8 | **77.5** | 75.4 ± 4.0 | 69.0–81.9 | 19.9 |
+| DeepLabV3+ | 79.8 | 69.6 | 74.3 ± 2.7 | 66.7–81.3 | 12.2 |
+| Mask R-CNN | 70.1 | 68.6 | 69.1 ± 4.2 | 61.1–77.6 | 20.9 |
+| ResUNet-50 | 67.9 | 65.5 | 66.6 ± 8.6 | 58.8–74.9 | 21.4 |
+| Fixed NGRDI | 10.8 | 28.3 | 15.7 | 11.3–20.6 | 161.3 |
 
-  <p>
-    <a href="#about-the-project">About</a>
-    &middot;
-    <a href="#key-results">Results</a>
-    &middot;
-    <a href="#getting-started">Installation</a>
-    &middot;
-    <a href="#usage-and-reproducibility">Usage</a>
-    &middot;
-    <a href="#project-structure">Structure</a>
-    &middot;
-    <a href="#supplementary-material">Supplementary Material</a>
-    &middot;
-    <a href="#license">License</a>
-    &middot;
-    <a href="#contact">Contact</a>
-  </p>
-</div>
+SegFormer led on mean F1. The 95% paired interval for its difference from YOLO26n-seg was −1.6 to +6.8 percentage points. FPN had the fewest false positives per hectare.
 
-<!-- TABLE OF CONTENTS -->
-<details>
-  <summary><strong>Table of Contents</strong></summary>
-  <ol>
-    <li>
-      <a href="#about-the-project">About the Project</a>
-      <ul>
-        <li><a href="#built-with">Built With</a></li>
-      </ul>
-    </li>
-    <li>
-      <a href="#key-results">Key Results</a>
-      <ul>
-        <li><a href="#results-gallery">Results Gallery</a></li>
-      </ul>
-    </li>
-    <li>
-      <a href="#getting-started">Getting Started</a>
-      <ul>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#installation">Installation</a></li>
-      </ul>
-    </li>
-    <li><a href="#usage-and-reproducibility">Usage and Reproducibility</a></li>
-    <li><a href="#project-structure">Project Structure</a></li>
-    <li><a href="#supplementary-material">Supplementary Material</a></li>
-    <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#license">License (Non-Commercial Use)</a></li>
-    <li><a href="#contact">Contact</a></li>
-  </ol>
-</details>
+The spray table scores 20 exported zones before MRR on the same 138 crowns. E1 learns buffered targets. E2 and E3 share weights trained on the original crowns. E2 uses undilated predictions and E3 applies a 1 m margin. The validation threshold is selected separately for each route by pixel Dice against its own target (original crowns for E2, buffered crowns for E1 and E3). Four of the six neural E2/E3 seed pairs use different thresholds. The 24.4 percentage point difference in YOLO TR@90 compares the complete routes. The deterministic NGRDI rule was evaluated with and without dilation. TR@60 and TR@90 measure how many crowns reach the corresponding coverage fraction. Area is the percentage of the evaluated footprint inside the zone. Waste is the footprint percentage inside the zone and outside the union of annotated crowns buffered by 1 m. The same reference is used for Dice and Waste in every row. W expresses waste in m² per annotated plant.
 
----
+| Model | Route | TR@60 (%) | TR@90 (%) | Area (%) | Waste (%) | Dice | W (m²/plant) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| YOLO26n-seg | E1 | 97.3 | 96.6 | 9.281 | 1.981 | 0.826 | 2.86 |
+| YOLO26n-seg | E2 | 95.4 | 71.0 | 2.470 | 0.221 | 0.414 | 0.32 |
+| YOLO26n-seg | E3 | 96.1 | 95.4 | 8.912 | 1.573 | 0.848 | 2.27 |
+| ResUNet-50 | E1 | 94.9 | 92.3 | 9.851 | 2.286 | 0.829 | 3.30 |
+| ResUNet-50 | E2 | 93.0 | 64.3 | 3.443 | 0.656 | 0.470 | 0.95 |
+| ResUNet-50 | E3 | 97.3 | 96.9 | 12.692 | 4.953 | 0.741 | 7.14 |
+| Fixed NGRDI | E2 | 70.3 | 46.4 | 17.719 | 14.256 | 0.265 | 20.55 |
+| Fixed NGRDI | E3 | 78.3 | 77.5 | 38.483 | 31.837 | 0.284 | 45.90 |
 
-## About the Project
+For YOLO26n-seg E3, MRR generated about 104 polygons per seed and increased the area from 8.91% to 13.45% of the test footprint. TR@90 rose to 96.6%. These measurements describe geometric coverage on the sampled tiles.
 
-This repository contains the evaluator code, the minimal blind test set, the per-seed predictions, 10 sample tiles and the supplementary material of the paper **_Plant-Level Evaluation of Castor Bean Mapping and Spot-Spraying Prescription in Sugarcane from UAV Imagery_**.
+![All evaluated footprints of the two blind test fields](figures/fig_dgx_footprints.png)
 
-The full pipeline connects aerial computer vision to drone spot-spraying operations. An instance segmentation model (**YOLO26n-seg**) detects each castor bean plant in RGB orthomosaics (annotated and exported in proprietary software of the partner company **Global Drones**). The predictions are stitched across adjacent tiles in metric coordinates, the operational safety radius ($r = 1.5\text{ m}$) is applied, and the resulting zone is converted into navigable rectangular polygons through a minimum rotated rectangle decomposition (repository [`spot_spraying_polygons`](https://github.com/alissonpef/spot_spraying_polygons); SIBGRAPI 2026 paper: [DOI 10.1109/SIBGRAPI72550.2026.11799183](https://doi.org/10.1109/SIBGRAPI72550.2026.11799183)). The protocol evaluates the map **plant by plant** on two unseen fields (`M1` and `M2`, 138 annotated plants) and scores the zone with two complementary metrics: the fraction of covered plants (**TR@90**) and the clean area sprayed per plant (**W**).
+## Reproduce the tables
 
-<p align="center">
-  <img src="figures/fig_flow.png" alt="Full pipeline: RGB image, plant map, spray zone and MRR polygon" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Figure 1.</strong> End-to-end pipeline on a 16 × 18 m patch of test field <code>M2</code>: (a) RGB orthomosaic and ground truth; (b) YOLO26n-seg plant map stitched across tiles; (c) spray zone with operational radius r = 1.5 m (blue: useful zone; yellow: zone over clean area, which makes up W); (d) rectangular polygon generated by MRR with illustrative spray lines every 2 m.</em>
-</p>
-
-<details>
-  <summary><strong>Show the full experimental pipeline diagram (acquisition → evaluation)</strong></summary>
-  <br />
-  <p align="center">
-    <img src="figures/fig_pipeline.png" alt="Full experimental pipeline" width="95%" />
-  </p>
-</details>
-
-### Built With
-
-- [![Python][python-shield]][python-url]
-- [![uv][uv-shield]][uv-url]
-- [![PyTorch][pytorch-shield]][pytorch-url]
-- [![Ultralytics][ultralytics-shield]][ultralytics-url]
-- [![Shapely][shapely-shield]][shapely-url]
-- [![NumPy][numpy-shield]][numpy-url]
-- [![Ruff][ruff-shield]][ruff-url]
-- [![Mypy][mypy-shield]][mypy-url]
-- [![Pytest][pytest-shield]][pytest-url]
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
----
-
-## Key Results
-
-Every neural model in the paper is standardized on **three independent seeds** (seeds 0, 1 and 2), with the confidence threshold $\tau$ calibrated on the spatial block validation and frozen before the blind test set was read (182 tiles; 1.82 ha; 138 annotated plants).
-
-### Results Gallery
-
-<p align="center">
-  <img src="figures/fig_architectures.png" alt="Comparison of architectures (strict F1, merge-tolerant F1 and FP/ha)" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Comparison of methods (Table I of the paper).</strong> Per-plant performance (mean ± SD over 3 seeds) on the two blind test fields: RGB index (ExGR), five semantic networks with post-processing calibrated on validation, Mask R-CNN and YOLO26n-seg.</em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_whole_map.png" alt="Continuous spray zones on a 230 x 190 m interior patch of M2: YOLO26n-seg E3 vs ResUNet-50 E1" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Figure 2 of the paper: continuous spray zones on a 230 × 190 m interior patch of <code>M2</code> (seed 0, pre-MRR).</strong> (a) YOLO26n-seg E3; (b) ResUNet-50 E1. Blue: predicted zone within 1.5 m ring; orange: off-target Waste; yellow: uncovered ring (Missed).</em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_zone_controls.png" alt="Sensitivity of the zone to its radius and threshold" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Figure 2 of the paper: spray zone controls.</strong> (a) TR@k curves for r = 0, 0.25 and 1.5 m; (b) trade-off between TR@90 and sprayed area per plant when varying the radius r (blue) or the zone-specific threshold τ<sub>z</sub> (green).</em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_misses.png" alt="Examples of plants the zone misses" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Causes of plants below 90% coverage (r = 1.5 m).</strong> (a) No prediction on the crown; (b) detected with confidence below τ; (c) only partly covered by a neighboring zone.</em>
-</p>
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- **Python 3.11+**
-- **[uv](https://docs.astral.sh/uv/)** for environment and dependency management
-- _(Optional)_ A CUDA GPU to run inference with your own YOLO26n-seg weights (the trained weights are not distributed)
-- _(Optional)_ The [`spot_spraying_polygons`](https://github.com/alissonpef/spot_spraying_polygons) repository cloned next to this one, to generate the MRR polygons
-
-### Installation
+Install with Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/alissonpef/uav-weed-spot-spraying.git
-cd uav-weed-spot-spraying
-
-# Default install (castor-eval evaluator: numpy + shapely)
 uv sync
-
-# Optional: inference with your own YOLO26n-seg weights
-uv sync --extra predict
-
-# Optional: MRR polygons (pyproj; the algorithm comes from the spot_spraying_polygons repository)
-git clone https://github.com/alissonpef/spot_spraying_polygons.git ../spot_spraying_polygons
-uv sync --extra polygons
-```
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
----
-
-## Usage and Reproducibility
-
-Every result in the paper (Tables I and II, Figure 2 and the values quoted in the text, including the per-field ones) is reproduced from the repository root with the commands below, using only the published predictions and ground truth; the MRR polygons also use the [`spot_spraying_polygons`](https://github.com/alissonpef/spot_spraying_polygons) repository.
-
-Left out, because they depend on data that is not released: the false-positive audit (done by an agronomist, in the field and on the imagery), the validation numbers (validation F1, τ calibration and the post-processing sweep, which is published in [`predictions/semantic/postprocess_val.csv`](predictions/semantic/postprocess_val.csv)), the training and validation statistics of Tables S1–S3, the RGB index rules other than the chosen ExGR (Table S10) and the tile size effect (Table S11), whose predictions on the 20–30 m grids are not in the package (only the zones of Table II are).
-
-```bash
-# 1. Full per-plant performance table (strict F1, 95% CI, P, R and FP/ha)
-uv run castor-eval table
-
-# 2. Table with the merge-tolerant rule (merge-tolerant column of Table S5)
-uv run castor-eval table --rule tolerant
-
-# 3. Main model (the paper's 3 standard seeds) and RGB baseline
-uv run castor-eval evaluate predictions/yolo/yolo26n_d4_mosaic_s{0,1,2}.geojson.gz
-uv run castor-eval evaluate predictions/baseline/exgr_fixed.geojson.gz
-
-# 4. Paired tests with a block bootstrap (20 x 20 m, 2,000 resamples)
-uv run castor-eval compare \
-  --a predictions/yolo/yolo26n_d4_mosaic_s{0,1,2}.geojson.gz \
-  --b predictions/maskrcnn/maskrcnn_d4_s{0,1,2}.geojson.gz
-
-# 5. Spray zone (r = 1.5 m, r = 0 m, r = 0.25 m and threshold τ_z = 0.10)
-uv run castor-eval zone predictions/yolo/yolo26n_d4_mosaic_s{0,1,2}.geojson.gz
-uv run castor-eval zone predictions/yolo/yolo26n_d4_mosaic_s{0,1,2}.geojson.gz --radius 0
-uv run castor-eval zone predictions/yolo/yolo26n_d4_mosaic_s{0,1,2}.geojson.gz --radius 0.25
-uv run castor-eval zone predictions/yolo/yolo26n_d4_mosaic_s{0,1,2}.geojson.gz --conf-threshold 0.1
-
-# 6. Spray polygons (MRR; requires ../spot_spraying_polygons and --extra polygons)
-uv run --extra polygons castor-eval zone \
-  predictions/yolo/yolo26n_d4_mosaic_s{0,1,2}.geojson.gz \
-  --spot-dir ../spot_spraying_polygons
-
-# 7. Buffer strategies on the 20, 25 and 30 m grids (Table II of the paper)
+uv run castor-eval dgx-map-table
+uv run castor-eval dgx-map-table --compare SegFormer YOLO26n-seg
 uv run castor-eval zone-table
-
-# 8. Extra analyses: grid prescription, merges, F1 by IoU (0.3 to 0.7), recall by
-#    size class, r and τ_z sweeps, causes of plants below 90% and per-field results
 uv run python scripts/extra_analyses.py
 ```
 
-To run inference with your own YOLO26n-seg weights (only on the 10 sample tiles in `dataset/samples/images/`) and evaluate the resulting predictions:
+The map command rebuilds strict metrics and intervals from the DGX block counts. The zone command recomputes the spatial metrics from the GeoJSON layers. The extra analyses report YOLO recall by crown size, paired E2/E3 thresholds and coverage, and the broadcast reference on the same footprint. In PowerShell, you can also check the three YOLO seeds directly against the ground truth.
 
-```bash
-uv run castor-eval predict my_model.pt my_predictions.geojson --conf-threshold 0.25
-uv run castor-eval evaluate my_predictions.geojson
+```powershell
+$maps = @(Get-ChildItem predictions/dgx_10m_1280/H12_Y26N_T10M_D4_S?.geojson.gz | ForEach-Object FullName)
+uv run castor-eval evaluate --dataset dataset/dgx_10m_1280 @maps
 ```
 
-Development checks (automated tests, linting and type checking):
+To reproduce MRR, place a checkout of [spot_spraying_polygons](https://github.com/alissonpef/spot_spraying_polygons) next to this repository.
 
-```bash
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy src tests
+```powershell
+uv sync --extra polygons
+$zones = @(Get-ChildItem predictions/dgx_10m_1280/H12_Y26N_T10M_D4_S?_E3.geojson.gz | ForEach-Object FullName)
+uv run castor-eval mrr --spot-dir ../spot_spraying_polygons --zone-layers @zones
 ```
 
-<details>
-  <summary><strong>Sample evaluator output (<code>castor-eval zone --spot-dir</code>, 3 seeds)</strong></summary>
-
-```text
-yolo26n_d4_mosaic_s0: TR@60 94.9%  TR@90 93.5%  zone 2515 m²  W 2.19 m²/plant
-yolo26n_d4_mosaic_s1: TR@60 94.9%  TR@90 94.9%  zone 2640 m²  W 2.44 m²/plant
-yolo26n_d4_mosaic_s2: TR@60 91.3%  TR@90 91.3%  zone 2400 m²  W 1.76 m²/plant
-Zone with r = 1.5 m, frozen τ (3 seeds, 138 plants):
-    TR@60 93.7 ± 2.1%  95% CI of the mean [88.6; 97.8]
-    TR@90 93.2 ± 1.8%  95% CI of the mean [87.9; 97.5]
-    plants below 90% in every seed: 3
-    zone 18.2 ± 0.9 m² per plant; W 2.13 ± 0.34 m² per plant (11.6 ± 1.4% of the zone)
-    Area 13.83 ± 0.66%  Waste 1.61 ± 0.26%  Missed 1.82 ± 0.99%  Dice 0.875 ± 0.009
-Spray polygons (MRR):
-    95.0 ± 2.6 polygons; 3555 ± 191 m² (25.8 ± 1.4 m² per plant; 41 ± 1% over the zone)
-    TR@60 95.7 ± 1.4%  95% CI of the mean [92.1; 98.6]
-    TR@90 95.4 ± 1.8%  95% CI of the mean [91.9; 98.3]
-    plants below 90% in every seed: 1
-    zone 25.8 ± 1.4 m² per plant; W 9.18 ± 0.92 m² per plant (35.6 ± 1.7% of the zone)
-    Area 19.52 ± 1.05%  Waste 6.95 ± 0.70%  Missed 1.27 ± 0.83%  Dice 0.748 ± 0.004
-```
-
-</details>
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
----
-
-## Project Structure
-
-```text
-├── dataset/                # Anonymized blind test set: 10 sample RGB tiles, per-plant ground truth of the 182 tiles (local_m) and 20–30 m grids
-│   ├── samples/            # 10 sample RGB tiles (images/) and their YOLO-seg polygons (labels/)
-│   ├── grids/              # Footprints and ground truth of the 20, 25 and 30 m grids
-│   ├── plants.geojson      # 138 ground-truth castor bean plants (M1 and M2)
-│   ├── excluded_plants.geojson  # Castor plants outside the sugarcane + 6 confirmed in the tile audit
-│   └── tiles.csv           # Georeferenced corners in local meters (local_m)
-├── predictions/            # Stitched predictions (GeoJSON.gz) by family (yolo/, maskrcnn/, semantic/, baseline/) and zones (zones/)
-├── src/castor_eval/        # Python package: UTM stitching, strict/tolerant matching, TR@k, W, bootstrap and MRR bridge
-├── scripts/                # Extra analyses (extra_analyses.py), whole-map inference + MRR (whole_map_eval.py, rescore_whole_map.py) and Figure 2 generator (make_whole_map_figure.py)
-├── figures/                # Figures of the paper and of the supplementary material
-├── tests/                  # Unit test suite (pytest)
-├── LICENSE                 # CC BY-NC 4.0 license (strictly non-commercial use)
-└── pyproject.toml          # Package, Ruff, Mypy and Pytest configuration
-```
-
-> **Package scope:** the training code, the validation set (not publicly released), the trained weights, the images of 172 of the 182 test tiles and the raw images of the 20 to 30 m grids are not in the repository. The data belongs to Global Drones and was collected on commercial farms; the agreements with the owners do not allow redistributing it, and only the 10 sample tiles were released. For the larger grids, the package provides `footprint.geojson`, `plants.geojson` and the saved zones in `predictions/zones/`, which fully reproduce Table II of the paper.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
----
-
-## Supplementary Material
-
-The sections below document the data, full tables, ablations, error analyses and threats to validity that complement the main paper. Click each section to expand it.
-
-<a id="s1-maps-datasets-and-curation"></a>
-
-<details>
-  <summary><strong>S1. Maps, Datasets and Curation</strong></summary>
-  <br />
-
-RGB orthomosaics of seven sugarcane fields on the coast of Rio Grande do Norte, Brazil, captured between 19 and 22 June 2024 with a DJI Phantom 4 RTK (60–70% front overlap, 75–80% side overlap). Annotation and export were done in proprietary software of the partner company **Global Drones** by two agronomists who cross-reviewed each other's castor bean labels; weeds of unidentified species remain background.
-
----
-
-**Table S1.** Maps used and 10 m tiles per split. The blind test fields are `M1` (Field 12) and `M2` (Field 11).
-
-| Map                                      | Role                     |    Date    | Altitude (m) | GSD (cm/px) | Area (ha) | Tiles (train / val. / test) |
-| :--------------------------------------- | :----------------------- | :--------: | :----------: | :---------: | :-------: | :-------------------------: |
-| Field 1                                  | training and validation  | 2024-06-21 |     110      |    3.03     |   295.5   |        340 / 65 / –         |
-| Field 2                                  | training and validation  | 2024-06-21 |     110      |    2.87     |   78.5    |         98 / 21 / –         |
-| Field 3                                  | training and validation  | 2024-06-22 |     130      |    3.16     |   204.5   |        395 / 89 / –         |
-| Field 4                                  | training and validation  | 2024-06-20 |     115      |    3.11     |   50.9    |        144 / 38 / –         |
-| Field 5                                  | training and validation  | 2024-06-20 |     120      |    3.18     |   70.4    |         62 / 11 / –         |
-| Field 6¹                                 | training and validation  |    2023    |     n/a      |     3.2     |    n/a    |         20 / 4 / –          |
-| Fields 7–10 (altitude flights, 80–120 m)² | training                |  Sep 2026  |    80–120    |  2.07–n/a   |    n/a    |         33 / 0 / –          |
-| **`M2` (Field 11)**                      | **blind test**           | 2024-06-20 |     120      |    3.19     |   74.3    |         – / – / 90          |
-| **`M1` (Field 12)**                      | **blind test**           | 2024-06-19 |     120      |    2.65     |   133.2   |         – / – / 92          |
-| **Total**                                |                          |            |              |             |           |    **1,092 / 228 / 182**    |
-
-_¹ Another region (UTM zone 24S), with no recorded flight altitude. ² Altitude test flights over another property (UTM zone 21S); they do not overlap the test maps. n/a: not available._
-
----
-
-**Table S2.** Sets per tile grid (0% overlap in the test set).
-
-| Grid | Training | Validation | Test: plants / ha | Other weeds (tiles / ha) |
-| :--- | :------: | :--------: | :---------------: | :----------------------: |
-| 10 m |  1,092   |    228     |    138 / 1.82     |        950 / 9.50        |
-| 20 m |   671    |    136     |    138 / 10.93    |       551 / 22.05        |
-| 25 m |   567    |    112     |    138 / 15.07    |       454 / 28.39        |
-| 30 m |   463    |    104     |    138 / 18.55    |       385 / 34.67        |
-
----
-
-**Table S3.** Plant profile by crown class (10 m grid). Seedling: < 0.10 m²; young: 0.10–0.30; medium: 0.30–0.80; adult: > 0.80 m².
-
-| Set        |     Maps      | Tiles | Plants | Seedling (%) | Young (%) | Medium (%) | Adult (%) |
-| :--------- | :-----------: | :---: | :----: | :----------: | :-------: | :--------: | :-------: |
-| Training   |      10       | 1,092 |  488   |     0.4      |    8.6    |    15.0    |   76.0    |
-| Validation | 6 (in blocks) |  228  |  136   |     3.7      |   22.1    |    15.4    |   58.8    |
-| Blind test |  2 (unseen)   |  182  |  138   |     0.0      |    0.7    |    6.5     |   92.8    |
-
-The 182 test tiles split into 126 with ground-truth castor plants (the 138 plants), 13 with only castor plants outside the sugarcane (12 castor plants excluded from the main ground truth) and 43 with no annotated castor plants.
-
-**Table S4.** Recall by crown class on the test set (YOLO26n-seg D4 + mosaic, IoU ≥ 0.5, mean of 3 seeds).
-
-| Class  | Plants | Hits (mean) | Strict recall (%) |
-| :----- | :----: | :---------: | :---------------: |
-| Adult  |  128   |    109.3    |       85.4        |
-| Medium |   9    |     2.3     |       25.9        |
-| Young  |   1    |      0      |        0.0        |
-
-Since 92.8% of the test crowns are adult, the F1 of 83.0% mostly reflects that class; the test set does not directly estimate performance on early infestations.
-
----
-
-**False-positive audit on the test set.** The agronomist reviewed the 37 background false-positive locations within the 182 test tiles: confirmed an unannotated castor plant at **6** locations (added to [`dataset/excluded_plants.geojson`](dataset/excluded_plants.geojson) together with the castor plants on bare soil outside the sugarcane), dismissed **22** as background and rated **9** inconclusive because they are very small in the aerial image (they need a field check; these 9 still count as false positives).
-
-<p align="center">
-  <img src="figures/fig_spatial_split.png" alt="Spatial split into 40 m blocks with a guard band" width="85%" />
-</p>
-
-<p align="center">
-  <img src="figures/fig_crown_classes.jpg" alt="Crown classes" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Crown classes.</strong></em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_tile_scale.jpg" alt="Tile scale" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Tile scale (10–30 m).</strong></em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_curation.jpg" alt="Optical curation" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Optical curation (sharpness).</strong></em>
-</p>
-
-</details>
-
-<a id="s2-evaluation-protocol"></a>
-
-<details>
-  <summary><strong>S2. Evaluation Protocol, Stitching and Calibration</strong></summary>
-  <br />
-
-**Evaluation protocol.**
-
-- **Unit:** single plant stitched on the map in UTM (138 plants).
-- **Validation:** 40 m spatial blocks with a guard band.
-- **Threshold $\tau$:** calibrated on validation and frozen before reading the test set.
-- **Seeds:** 3 standard seeds for every neural model.
-- **Uncertainty:** 95% CI from a percentile bootstrap over 20 × 20 m blocks (2,000 resamples).
-
-**Stitching across tiles.** Predictions from different tiles are merged when they touch the border of their own tile (within 2 px) and lie within 0.05 m of each other, or when their intersection covers at least 50% of the smaller one. Predictions from the same tile are never merged.
-
-<p align="center">
-  <img src="figures/fig_stitching.jpg" alt="Stitching across tiles" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Stitching in UTM.</strong></em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_metric_concepts.jpg" alt="Metric concepts" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Metric definitions (IoU and TR@k).</strong></em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_instance_vs_semantic.jpg" alt="Instance vs. semantic segmentation" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Instance vs. semantic segmentation.</strong></em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_calibration.png" alt="Calibration of the confidence threshold on validation" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Calibration on validation.</strong> (a) Per-plant F1 as a function of τ for the three seeds of YOLO26n-seg D4 + mosaic (dot: τ chosen and frozen); (b) precision–recall path as τ varies; (c) semantic networks: validation F1 by local-maximum window size (best binarization per window, mean of 3 seeds), data from <code>predictions/semantic/postprocess_val.csv</code>.</em>
-</p>
-
-</details>
-
-<a id="s3-per-plant-results-and-architectures"></a>
-
-<details>
-  <summary><strong>S3. Per-Plant Results, Architectures and Paired Tests</strong></summary>
-  <br />
-
----
-
-**Table S5.** Per-plant performance (base A, 1.82 ha, 138 plants; mean ± SD over **3 seeds**, except for the deterministic ExGR). 95% CI from a bootstrap over 20 × 20 m blocks.
-
-| Configuration                   | Seeds |  P (%)   |  R (%)   |  Strict F1 (%) [95% CI]   | Merge-tolerant F1 (%) [95% CI] |  FP/ha   |
-| :------------------------------ | :---: | :------: | :------: | :-----------------------: | :----------------------------: | :------: |
-| **YOLO26n-seg D4 + mosaic**     | **3** | **85.3** |   80.9   | **83.0 ± 1.5** [77.0; 88.8] |  **91.4 ± 1.3** [87.6; 94.6]   | **10.6** |
-| YOLO26n-seg D4                  |   3   |   80.0   | **82.1** |  81.0 ± 0.6 [75.0; 87.2]  |    89.3 ± 0.9 [85.2; 93.2]     |   15.6   |
-| YOLO26n-seg without augmentation |  3   |   80.0   |   75.1   |  77.3 ± 3.0 [71.0; 83.3]  |    86.6 ± 1.3 [82.4; 90.4]     |   14.6   |
-| Mask R-CNN (ResNet-50-FPN)      |   3   |   76.8   |   74.6   |  75.7 ± 1.0 [68.6; 82.4]  |    86.3 ± 1.7 [80.2; 91.5]     |   17.2   |
-| U-Net RGB+VARI¹                 |   3   |   76.8   |   73.7   |  75.2 ± 1.8 [68.4; 81.7]  |    86.8 ± 1.4 [81.8; 91.5]     |   16.8   |
-| FPN (ResNet-50)¹                |   3   |   80.1   |   69.8   |  74.6 ± 3.2 [68.4; 80.9]  |    87.7 ± 2.2 [83.2; 91.5]     |   13.2   |
-| DeepLabV3+ (ResNet-50)¹         |   3   |   75.7   |   72.5   |  73.9 ± 3.1 [67.5; 80.4]  |    88.8 ± 2.0 [85.2; 92.2]     |   17.8   |
-| SegFormer (MiT-B2)¹             |   3   |   75.0   |   71.0   |  72.8 ± 0.5 [66.1; 79.1]  |    87.8 ± 2.5 [83.8; 91.6]     |   18.1   |
-| U-Net RGB¹                      |   3   |   73.2   |   69.8   |  71.5 ± 3.5 [64.9; 77.9]  |    84.4 ± 1.1 [79.1; 89.6]     |   19.4   |
-| ExGR, fixed threshold (val.)    |   –   |   15.8   |   34.1   |     21.6 [15.8; 27.6]     |              30.1              |  137.8   |
-
-_¹ Semantic networks with binarization, local-maximum window and threshold $\tau$ calibrated jointly on validation (full sweep in [`predictions/semantic/postprocess_val.csv`](predictions/semantic/postprocess_val.csv)). With the earlier fixed 21 px window, these networks scored between 50.4% and 58.9% strict F1._
-
----
-
-**Table S6.** Paired tests (bootstrap over 20 × 20 m blocks, 2,000 resamples; seeds 0 to 2).
-
-| Comparison (A − B)                  |   Rule    | ΔF1 (pp) |     95% CI      |  _p_  |
-| :---------------------------------- | :-------: | :------: | :-------------: | :---: |
-| D4 + mosaic − Mask R-CNN            |  strict   |  +7.37   | [+2.71; +12.02] | 0.002 |
-| D4 − Mask R-CNN                     |  strict   |  +5.40   | [+1.07; +9.89]  | 0.013 |
-| D4 + mosaic − U-Net RGB+VARI        |  strict   |  +7.83   | [+2.46; +13.34] | 0.005 |
-| D4 + mosaic − FPN                   |  strict   |  +8.46   | [+3.07; +13.59] | 0.003 |
-| D4 + mosaic − DeepLabV3+            |  strict   |  +9.11   | [+3.91; +14.01] | 0.001 |
-| D4 + mosaic − without augmentation  |  strict   |  +5.77   | [+1.10; +10.37] | 0.022 |
-| D4 + mosaic − D4                    |  strict   |  +1.98   | [−0.86; +4.73]  | 0.184 |
-| D4 + mosaic − Mask R-CNN            | tolerant  |  +5.18   | [+1.33; +9.27]  | 0.008 |
-| D4 + mosaic − U-Net RGB+VARI        | tolerant  |  +4.62   | [+0.85; +8.60]  | 0.022 |
-| D4 + mosaic − DeepLabV3+            | tolerant  |  +2.69   | [−0.59; +6.05]  | 0.120 |
-
----
-
-**Table S7.** Merges and fate of the false positives (mean per seed, seeds 0 to 2).
-
-| Configuration              | Merges | FP over a plant | FP on background | Over castor outside the ground truth (not counted) |
-| :------------------------- | :----: | :-------------: | :--------------: | :------------------------------------------------: |
-| YOLO26n-seg D4 + mosaic    |  6.0   |      11.3       |       8.0        |                        2.0                         |
-| Mask R-CNN (ResNet-50-FPN) |  4.7   |      17.3       |       14.0       |                        5.7                         |
-| U-Net RGB+VARI             |  4.7   |      19.0       |       11.7       |                        4.3                         |
-| FPN (ResNet-50)            |  5.0   |      21.0       |       3.0        |                        0.7                         |
-| DeepLabV3+ (ResNet-50)     |  5.7   |      24.7       |       7.7        |                        7.7                         |
-| SegFormer (MiT-B2)         |  6.0   |      23.0       |       10.0       |                        4.7                         |
-| U-Net RGB                  |  5.3   |      22.0       |       13.3       |                        5.7                         |
-
-</details>
-
-<a id="s4-data-augmentation-ablation"></a>
-
-<details>
-  <summary><strong>S4. Data Augmentation Ablation</strong></summary>
-  <br />
-
-**Table S8.** YOLO26n data augmentation ablation (seeds 0 to 2; mean ± SD).
-
-| Configuration                |     F1 (%)     |  P (%)   |  R (%)   |  FP/ha   | F1 per seed (%)    |
-| :--------------------------- | :------------: | :------: | :------: | :------: | :----------------- |
-| YOLO26n D4 + mosaic          | **83.0 ± 1.5** | **85.3** |   80.9   | **10.6** | 84.6 / 82.6 / 81.8 |
-| YOLO26n D4                   |   81.0 ± 0.6   |   80.0   | **82.1** |   15.6   | 81.6 / 80.4 / 81.1 |
-| YOLO26n without augmentation |   77.3 ± 3.0   |   80.0   |   75.1   |   14.6   | 79.9 / 77.9 / 74.0 |
-
----
-
-<p align="center">
-  <img src="figures/fig_data_augmentation.jpg" alt="D4 data augmentation" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Data augmentation (exact D4 group).</strong></em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_training_curves.png" alt="YOLO26n training curves" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Training curves (YOLO26n).</strong></em>
-</p>
-
-</details>
-
-<a id="s5-iou-sensitivity-rgb-indices-and-tile-scale"></a>
-
-<details>
-  <summary><strong>S5. IoU Sensitivity, RGB Vegetation Indices and Tile Scale</strong></summary>
-  <br />
-
----
-
-**Table S9.** Strict F1 (%) as a function of the minimum matching IoU (3 seeds).
-
-| Model                      |  IoU 0.3   |  IoU 0.4   |  IoU 0.5   |  IoU 0.6   |    IoU 0.7     |
-| :------------------------- | :--------: | :--------: | :--------: | :--------: | :------------: |
-| YOLO26n D4 + mosaic        | 88.2 ± 1.1 | 86.2 ± 0.6 | 83.0 ± 1.5 | 76.6 ± 2.8 | **62.5 ± 2.3** |
-| Mask R-CNN (ResNet-50-FPN) | 80.3 ± 1.5 | 79.1 ± 0.7 | 75.7 ± 1.0 | 71.5 ± 1.0 |   61.4 ± 0.5   |
-| U-Net RGB+VARI             | 82.6 ± 1.4 | 81.4 ± 1.0 | 75.2 ± 1.8 | 66.8 ± 1.6 |   50.6 ± 2.7   |
-| FPN (ResNet-50)            | 82.3 ± 2.4 | 79.7 ± 4.0 | 74.6 ± 3.2 | 64.5 ± 5.6 |   50.3 ± 2.9   |
-| DeepLabV3+ (ResNet-50)     | 84.1 ± 1.2 | 79.3 ± 2.3 | 73.9 ± 3.1 | 63.5 ± 4.9 |   45.9 ± 7.2   |
-| SegFormer (MiT-B2)         | 81.0 ± 2.0 | 79.0 ± 2.8 | 72.8 ± 0.5 | 63.7 ± 0.5 |   50.8 ± 2.5   |
-| U-Net RGB                  | 79.6 ± 0.3 | 77.9 ± 0.7 | 71.5 ± 3.5 | 63.0 ± 6.4 |   53.2 ± 7.2   |
-
----
-
-**Table S10.** RGB vegetation indices on the test set (135 rules evaluated; best per index/method on validation).
-
-| Index    | Method              | Rule (threshold; min. area m²) | TP / FP / FN  | Test F1 (%) [95% CI]  | Val. F1 (%) | FP/ha |
-| :------- | :------------------ | :----------------------------: | :-----------: | :-------------------: | :---------: | :---: |
-| **ExGR** | **fixed (chosen)**  |           0.25; 1.0            | 47 / 251 / 91 | **21.6** [15.8; 27.6] |  **12.3**   | 137.8 |
-| NGRDI    | fixed               |           0.15; 1.0            | 41 / 260 / 97 |   18.7 [13.8; 23.9]   |    10.8     | 142.8 |
-| ExG      | fixed               |           0.25; 1.0            | 43 / 349 / 95 |   16.2 [12.1; 20.9]   |     9.9     | 191.7 |
-| NGRDI    | mean + 2 SD         |              1.0               | 23 / 28 / 115 |   24.3 [15.7; 34.4]   |     7.9     | 15.4  |
-| ExGR     | mean + 2 SD         |              0.5               | 17 / 67 / 121 |   15.3 [9.0; 22.7]    |     3.5     | 36.8  |
-| ExG      | Otsu                |              1.0               | 40 / 638 / 98 |    9.8 [6.9; 13.0]    |     6.9     | 350.4 |
-
----
-
-**Table S11.** Effect of the tile size (YOLO26n D4 + mosaic, `imgsz` 2048, 3 seeds).
-
-| Tile |   F1 (%)   | P (%) | R (%) | FP/ha |
-| :--- | :--------: | :---: | :---: | :---: |
-| 20 m | 78.8 ± 2.1 | 89.9  | 70.3  |  1.0  |
-| 25 m | 80.2 ± 1.8 | 84.7  | 76.3  |  1.3  |
-| 30 m | 80.8 ± 2.4 | 88.9  | 74.2  |  0.7  |
-
-</details>
-
-<a id="s6-spray-zone"></a>
-
-<details>
-  <summary><strong>S6. Spray Zone, Buffer Strategies, Grids and MRR Polygons</strong></summary>
-  <br />
-
----
-
-**Table S14.** Whole-orthomosaic continuous evaluation (`M1`: 100.0 ha, 79 castor polygons; `M2`: 71.1 ha, 73 castor polygons; total 171.1 ha, 152 polygons; 3 seeds, 30 m sliding windows with 20% overlap, COMPAG post-processing `unary_union` → `buffer(0)` → Douglas-Peucker `0.1 m` → `< 0.5 m²` removal, RTX 4050 Laptop GPU).
-
-| Model | Route | TR@60 (%) | TR@90 (%) | Area (%) | Waste (%) | Missed (%) | Dice | W (m²/plant) | Polygons | Throughput (s/ha) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| YOLO26n-seg | E1 | 88.6 ± 3.0 | 86.6 ± 3.1 | 0.264 | **0.103** | 43.9 | **0.637** | **11.6** | — | 0.89 |
-| YOLO26n-seg | E1 + MRR | 89.0 ± 2.7 | 88.2 ± 2.3 | 0.388 | 0.218 | 41.4 | 0.538 | 24.6 | 186.3 ± 9.7 | 0.89 |
-| YOLO26n-seg | E3 | 88.4 ± 1.4 | 85.5 ± 2.3 | 0.293 | 0.123 | 39.3 | 0.636 | 13.9 | — | 0.91 |
-| **YOLO26n-seg** | **E3 + MRR** | **89.5 ± 1.3** | **88.4 ± 2.0** | **0.422** | **0.243** | **36.2** | **0.541** | **27.4** | **188.0 ± 26.2** | **0.91** |
-| ResUNet-50 | E1 | 80.7 ± 0.8 | 79.2 ± 0.4 | 0.327 | 0.164 | 35.1 | 0.589 | 18.4 | — | **0.48** |
-| ResUNet-50 | E1 + MRR | 83.3 ± 1.7 | 81.8 ± 0.8 | 0.464 | 0.286 | 29.8 | 0.522 | 32.1 | 278.7 ± 148.4 | **0.48** |
-| ResUNet-50 | E3 | 86.2 ± 3.0 | 84.4 ± 3.6 | 0.456 | 0.253 | 13.2 | 0.591 | 28.4 | — | 0.55 |
-| ResUNet-50 | E3 + MRR | 87.9 ± 3.4 | 86.0 ± 4.7 | 0.663 | 0.448 | **9.8** | 0.483 | 50.4 | 314.0 ± 124.9 | 0.55 |
-| Broadcast | Spray all | 100.0 | 100.0 | 100.0 | 99.76 | 0.0 | 0.005 | 11,229 | — | — |
-
----
-
-**Table S15.** Per-field whole-orthomosaic breakdown (`M1`: 100.0 ha, 79 polygons, reference 1.5 m ring = 0.183% of field; `M2`: 71.1 ha, 73 polygons, reference ring = 0.326% of field; mean over 3 seeds).
-
-| Model | Route | M1 TR@60 (%) | M1 TR@90 (%) | M1 Waste (%) | M1 Dice | M2 TR@60 (%) | M2 TR@90 (%) | M2 Waste (%) | M2 Dice |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| YOLO26n-seg | E1 | 86.9 | 84.4 | **0.073** | 0.609 | 90.4 | 89.0 | **0.145** | **0.658** |
-| YOLO26n-seg | E1 + MRR | 87.3 | 86.1 | 0.147 | 0.522 | **90.9** | **90.4** | 0.319 | 0.549 |
-| YOLO26n-seg | E3 | 86.9 | 82.7 | 0.090 | **0.614** | 90.0 | 88.6 | 0.170 | 0.653 |
-| YOLO26n-seg | E3 + MRR | **88.6** | **86.9** | 0.168 | 0.529 | 90.4 | 90.0 | 0.350 | 0.551 |
-| ResUNet-50 | E1 | 77.2 | 75.9 | 0.158 | 0.525 | 84.5 | 82.6 | 0.172 | 0.644 |
-| ResUNet-50 | E1 + MRR | 81.9 | 80.2 | 0.255 | 0.466 | 84.9 | 83.6 | 0.329 | 0.571 |
-| ResUNet-50 | E3 | 82.7 | 81.0 | 0.253 | 0.516 | 90.0 | 88.1 | 0.253 | 0.663 |
-| ResUNet-50 | E3 + MRR | 85.7 | 83.1 | 0.441 | 0.410 | 90.4 | 89.0 | 0.458 | 0.557 |
-
----
-
-**Table S16.** Positional error simulation over the 171.1 ha orthomosaics (zone shifted in 8 directions by $d = 0.00$ to $2.00\text{ m}$, seed 0; values are fraction of `TR@60` / `TR@90` retained relative to $d = 0$, in %).
-
-| Configuration | 0.00 m | 0.25 m | 0.50 m | 0.75 m | 1.00 m | 1.25 m | 1.50 m | 1.75 m | 2.00 m |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| YOLO26n-seg E1 (pre-MRR) | 100 / 100 | 100.0 / 100.5 | 99.9 / 100.4 | 99.6 / 100.2 | 99.9 / 100.1 | 99.7 / 100.1 | 99.7 / 97.3 | 98.9 / 59.5 | 88.7 / 19.2 |
-| YOLO26n-seg E1 + MRR | 100 / 100 | 100.0 / 100.3 | 99.9 / 99.9 | 99.6 / 99.5 | 99.6 / 99.4 | 99.5 / 99.6 | 99.5 / 99.2 | 99.5 / 88.9 | 97.4 / 67.7 |
-| YOLO26n-seg E3 (pre-MRR) | 100 / 100 | 99.9 / 101.2 | 99.7 / 101.3 | 99.3 / 101.4 | 99.2 / 101.4 | 99.2 / 101.5 | 99.3 / 100.0 | 98.6 / 61.4 | 90.1 / 18.6 |
-| **YOLO26n-seg E3 + MRR** | **100 / 100** | **100.2 / 100.5** | **99.8 / 100.9** | **99.6 / 100.9** | **99.7 / 100.9** | **99.7 / 101.0** | **99.5 / 100.8** | **99.3 / 88.8** | **97.7 / 67.7** |
-| ResUNet-50 E1 (pre-MRR) | 100 / 100 | 100.3 / 99.1 | 100.3 / 98.6 | 99.7 / 97.9 | 99.1 / 97.0 | 98.5 / 96.1 | 97.7 / 92.4 | 96.0 / 74.3 | 90.7 / 39.2 |
-
-*Methodological notes on whole-orthomosaic evaluation:*
-1. **138 curated plants vs. 152 whole-map polygons:** The 10 m benchmark evaluates the 138 curated castor plants inside the sugarcane crop (`dataset/plants.geojson`), whereas the whole-map evaluation scores all 152 raw `WEED_CASTOR` polygons across the 171.1 ha (`M1`: 79; `M2`: 73), which include 14 border/roadside polygons outside the sugarcane. Five of those roadside thickets (51.9 to 270.7 m² each) account for **69.7%** of the total raw castor area (1,249.6 m²), explaining why area-weighted `Missed (%)` is higher for instance-based YOLO26n-seg (39–44%) than for semantic ResUNet-50 E3 (13.2%) even though YOLO26n-seg covers more individual plants (`TR@60 = 88.4–88.6%` vs. `80.7–86.2%`) with half the `Waste`.
-2. **Automatic Waste audit:** Across the 171.1 ha, **9.0–9.5%** of the YOLO26n-seg off-target `Waste` (**5.5–7.7%** for ResUNet-50) falls within 1.5 m of the **320 annotated unidentified weeds** (`M1`: 212; `M2`: 108).
-3. **Full-orthomosaic export GSD:** The two full-field GeoTIFFs were exported at **5.0 cm/px** (coarser than the 2.65–3.19 cm/px native tiles used for 10 m training/testing; ResUNet-50 enters at 512 px over 30 m = 5.86 cm/px, so it is unaffected, while YOLO26n-seg upsamples the 600×600 px window to 2048 px).
-
----
-
-**Table S12.** 1.5 m buffer strategies on 20, 25 and 30 m tiles (3 seeds; TR@90 in %, $W$ in m²/plant).
-
-| Model           |             Strategy             | 20 m (TR@90 / W) | 25 m (TR@90 / W) | 30 m (TR@90 / W) |
-| :-------------- | :------------------------------: | :--------------: | :--------------: | :--------------: |
-| YOLO26n-seg     |   E1 (buffer on training target)   |   93.0 / 4.66    |   85.7 / 3.22    |   87.4 / 3.16    |
-| YOLO26n-seg     |          E2 (no buffer)          |   64.0 / 0.32    |   62.3 / 0.74    |   58.0 / 0.25    |
-| **YOLO26n-seg** | **E3 (post-inference buffer)**   | **89.9 / 3.05**  | **89.4 / 4.82**  | **88.2 / 2.36**  |
-| ResUNet-50      |                E1                |   75.4 / 18.09   |   78.3 / 6.48    |   80.7 / 4.79    |
-| ResUNet-50      |                E2                |   56.8 / 1.18    |   45.2 / 2.43    |   64.5 / 0.98    |
-| ResUNet-50      |                E3                |   89.1 / 9.59    |   85.7 / 12.99   |   82.9 / 6.72    |
-
----
-
-**Table S13.** Pipeline zone, radius/threshold sensitivity, MRR polygons and grid prescriptions (YOLO26n-seg D4 + mosaic, 3 seeds, 10 m base A).
-
-| Prescription / Configuration             |   TR@90 (%)    | Zone per plant (m²) | Clean area W (m²/plant) |
-| :--------------------------------------- | :------------: | :-----------------: | :---------------------: |
-| E3 zone, r = 0 m (no dilation)           |   72.2 ± 5.1   |         4.1         |          0.10           |
-| E3 zone, r = 0.25 m                      |   91.3 ± 2.2   |         6.0         |          0.20           |
-| **E3 zone, r = 1.5 m (default pipeline)** | **93.2 ± 1.8** |      **18.2**       |        **2.13**         |
-| E3 zone, r = 1.5 m, $\tau_z = 0.10$      |   95.4 ± 2.2   |        19.8         |          3.25           |
-| E3 zone, r = 1.5 m, $\tau_z = 0.05$      |   96.4 ± 1.4   |        20.5         |          3.78           |
-| E3 zone, r = 3.0 m                       |   95.9 ± 1.1   |        37.4         |          20.58          |
-| **MRR polygons (95.0 ± 2.6 polygons)**   | **95.4 ± 1.8** |      **25.8**       |        **9.18**         |
-| 2.5 m grid (no margin)                   |   94.4 ± 1.8   |        17.7         |          4.30           |
-| 2.5 m grid + 1.5 m margin                |   95.7 ± 1.4   |        36.8         |          20.09          |
-| 5 m grid (no margin)                     |   94.9 ± 1.3   |        36.2         |          20.63          |
-| 10 m grid (no margin)                    |   96.1 ± 1.8   |        66.1         |          49.84          |
-| Whole area (171.2 ha mapped)             |     100.0      |       12,406        |            —            |
-
-<p align="center">
-  <img src="figures/fig_buffer_strategies.jpg" alt="Buffer strategies" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Buffer strategies (E1, E2, E3).</strong></em>
-</p>
-
-<p align="center">
-  <img src="figures/fig_zone_comparison.jpg" alt="Visual comparison of zones" width="85%" />
-</p>
-<p align="center">
-  <em><strong>Visual comparison of zones (YOLO26n vs. ResUNet-50).</strong></em>
-</p>
-
-</details>
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
----
+## Files
+
+| Path | Contents |
+|---|---|
+| [dataset/dgx_10m_1280](dataset/dgx_10m_1280/README.md) | Crown polygons, tile corners and test footprint in local metric coordinates |
+| [predictions/dgx_10m_1280](predictions/dgx_10m_1280/README.md) | Block counts, seed metrics, YOLO plant maps and E1/E2/E3 zones |
+| [src/castor_eval](src/castor_eval) | Plant matching, bootstrap, zone scoring and the CLI |
+| [dataset](dataset/README.md), [predictions](predictions/README.md) | Earlier exports, with their original test protocol |
+
+The DGX archive and the source imagery are kept in the training workspace. The [archived evaluation and commands](https://github.com/alissonpef/uav-weed-spot-spraying/tree/63ec3e2046169423f967ae414845b8ef73cdefb1) reproduce the older whole-orthomosaic and larger-grid results with their original weights, evaluation areas, exclusion rules and margins. Whole-field coverage and throughput are outside the current experiment.
 
 ## Contributing
 
@@ -686,8 +93,6 @@ Academic contributions (fixes to the evaluator, new unit tests or documentation 
   <img src="https://contrib.rocks/image?repo=alissonpef/uav-weed-spot-spraying" alt="Project contributors" />
 </a>
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
 ---
 
 <a id="license"></a>
@@ -699,8 +104,6 @@ All content in this repository (source code, dataset (`dataset/`), predictions (
 > **Commercial use restriction:** any commercial use, reproduction, redistribution or deployment of any part of this repository (code, images, annotations, predictions, weights or figures) is **strictly prohibited** without prior written permission from the authors and **Global Drones**.
 >
 > **Trained weights:** they are not distributed. Anyone who trains or uses Ultralytics YOLO with this code must comply with its **AGPL-3.0** license.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ---
 
@@ -714,41 +117,6 @@ All content in this repository (source code, dataset (`dataset/`), predictions (
 
 Repository: [https://github.com/alissonpef/uav-weed-spot-spraying](https://github.com/alissonpef/uav-weed-spot-spraying)
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
 ---
 
 Developed at **VISIA Lab (UFSC)** in partnership with **Global Drones** by **Alisson Pereira** and co-authors.
-
-<!-- MARKDOWN SHIELDS & URL REFERENCES -->
-
-[contributors-shield]: https://img.shields.io/github/contributors/alissonpef/uav-weed-spot-spraying.svg?style=for-the-badge
-[contributors-url]: https://github.com/alissonpef/uav-weed-spot-spraying/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/alissonpef/uav-weed-spot-spraying.svg?style=for-the-badge
-[forks-url]: https://github.com/alissonpef/uav-weed-spot-spraying/network/members
-[stars-shield]: https://img.shields.io/github/stars/alissonpef/uav-weed-spot-spraying.svg?style=for-the-badge
-[stars-url]: https://github.com/alissonpef/uav-weed-spot-spraying/stargazers
-[issues-shield]: https://img.shields.io/github/issues/alissonpef/uav-weed-spot-spraying.svg?style=for-the-badge
-[issues-url]: https://github.com/alissonpef/uav-weed-spot-spraying/issues
-[license-shield]: https://img.shields.io/badge/License-CC_BY--NC_4.0-orange.svg?style=for-the-badge
-[license-url]: LICENSE
-[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
-[linkedin-url]: https://www.linkedin.com/in/alisson-pereira-ferreira/
-[python-shield]: https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white
-[python-url]: https://www.python.org/
-[uv-shield]: https://img.shields.io/badge/Package_Manager-uv-DE5FE9?style=for-the-badge&logo=uv&logoColor=white
-[uv-url]: https://docs.astral.sh/uv/
-[pytorch-shield]: https://img.shields.io/badge/PyTorch-2.6+-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white
-[pytorch-url]: https://pytorch.org/
-[ultralytics-shield]: https://img.shields.io/badge/Ultralytics-YOLO26-111F68?style=for-the-badge&logo=yolo&logoColor=white
-[ultralytics-url]: https://github.com/ultralytics/ultralytics
-[shapely-shield]: https://img.shields.io/badge/Geospatial-Shapely-2E8B57?style=for-the-badge
-[shapely-url]: https://shapely.readthedocs.io/
-[numpy-shield]: https://img.shields.io/badge/NumPy-2.4+-013243?style=for-the-badge&logo=numpy&logoColor=white
-[numpy-url]: https://numpy.org/
-[ruff-shield]: https://img.shields.io/badge/Linter-Ruff-D7FF64?style=for-the-badge&logo=ruff&logoColor=black
-[ruff-url]: https://docs.astral.sh/ruff/
-[mypy-shield]: https://img.shields.io/badge/Type_Check-Mypy-2A6DB2?style=for-the-badge
-[mypy-url]: https://mypy-lang.org/
-[pytest-shield]: https://img.shields.io/badge/Tests-Pytest-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white
-[pytest-url]: https://pytest.org/

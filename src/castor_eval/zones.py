@@ -6,10 +6,8 @@ with P_j the stitched predictions, B_r the disc of radius r and F the evaluated 
 
 Evaluation, against the ORIGINAL ground-truth polygons (G_i):
     C_i = |G_i ∩ Z| / |G_i|,   TR@k = fraction of plants with C_i >= k
-    W   = |Z \\ U(H_l ⊕ B_r)| / N   (m² of clean area sprayed per annotated plant)
-where N is the number of evaluated plants and H_l also includes the real castor plants outside
-the ground truth (`excluded_plants.geojson`): they are left out of TR@k and N, but spraying a
-real castor plant is not waste, so their surroundings are protected.
+    W   = |Z \\ U(G_i ⊕ B_r)| / N   (m² of clean area sprayed per annotated plant)
+where N is the number of evaluated plants.
 """
 
 from __future__ import annotations
@@ -31,6 +29,8 @@ from shapely.ops import unary_union
 from castor_eval.evaluation import BlockKey, block_key
 from castor_eval.loading import Plant, Prediction
 
+DEFAULT_BUFFER_RADIUS_M = 1.0
+"""Default operational spray buffer radius (m) for the unified 10 m (1280x1280) pipeline."""
 ZONE_QUAD_SEGS = 64
 """Segments per quarter circle of the disc that dilates the predictions (pipeline zone)."""
 PROTECTION_QUAD_SEGS = 16
@@ -119,7 +119,7 @@ class ZoneEvaluation:
 
     @property
     def clean_pct_of_footprint(self) -> float:
-        """Waste (%): percentage of the evaluated area that is sprayed outside the 1.5 m ring."""
+        """Waste (%): percentage of the evaluated area that is sprayed outside the 1.0 m ring."""
         return (
             100.0 * self.clean_area_m2 / self.footprint_area_m2 if self.footprint_area_m2 else 0.0
         )
@@ -133,20 +133,20 @@ class ZoneEvaluation:
 
     @property
     def dice_micro(self) -> float:
-        """Global Dice (F1) of the predicted zone against the reference 1.5 m ring."""
+        """Global Dice (F1) of the predicted zone against the reference 1.0 m ring."""
         denom = self.zone_area_m2 + self.protected_area_m2
         return 2.0 * self.hit_protected_area_m2 / denom if denom > 0 else 0.0
 
     @property
     def fp_ratio(self) -> float:
-        """False-positive ratio (1 - Precision) of the predicted zone against the 1.5 m ring."""
+        """False-positive ratio (1 - Precision) of the predicted zone against the 1.0 m ring."""
         return (
             1.0 - self.hit_protected_area_m2 / self.zone_area_m2 if self.zone_area_m2 > 0 else 0.0
         )
 
     @property
     def fn_ratio(self) -> float:
-        """False-negative ratio (1 - Recall) of the predicted zone against the 1.5 m ring."""
+        """False-negative ratio (1 - Recall) of the predicted zone against the 1.0 m ring."""
         return (
             1.0 - self.hit_protected_area_m2 / self.protected_area_m2
             if self.protected_area_m2 > 0
@@ -191,18 +191,11 @@ def load_zone_layer(path: Path) -> ZoneLayer:
 
 
 def load_footprints(path: Path) -> dict[str, BaseGeometry]:
-    """Evaluated area per map saved as polygons (`dataset/grids/*/footprint.geojson`)."""
+    """Evaluated area per map saved as polygons (`footprint.geojson`)."""
     return {
         map_id: unary_union(parts)
         for map_id, parts in sorted(_geometries_by_map(_read_document(path)).items())
     }
-
-
-def load_excluded(path: Path) -> dict[str, list[BaseGeometry]]:
-    """Real castor plants outside the ground truth; none if the file is missing."""
-    if not path.exists():
-        return {}
-    return _geometries_by_map(_read_document(path))
 
 
 def build_zone(
@@ -247,8 +240,7 @@ def score_zone(
     plants: Sequence[Plant],
     footprints_m: Mapping[str, BaseGeometry],
     *,
-    excluded: Mapping[str, Sequence[BaseGeometry]] | None = None,
-    protection_radius_m: float = 1.5,
+    protection_radius_m: float = DEFAULT_BUFFER_RADIUS_M,
     block_size_m: float = 20.0,
     quad_segs: int = PROTECTION_QUAD_SEGS,
 ) -> ZoneEvaluation:
@@ -258,8 +250,6 @@ def score_zone(
         zones: Zone per map (`None` = nothing sprayed).
         plants: Ground-truth plants, with the original polygons.
         footprints_m: Evaluated area of each map.
-        excluded: Real castor plants outside the ground truth: protected like the plants, but left
-            out of TR@k and of the plant count.
         protection_radius_m: Radius of the protected surroundings, in meters; whatever the zone
             covers outside it is clean area (W).
         block_size_m: Side of the bootstrap spatial block, in meters.
@@ -284,7 +274,6 @@ def score_zone(
             plant_m2 += area_p
             missed_m2 += max(area_p - covered, 0.0)
         protected_plants = [p.geometry_m for p in map_plants]
-        protected_plants += list((excluded or {}).get(map_id, ()))
         protected = (
             unary_union(
                 [g.buffer(protection_radius_m, quad_segs=quad_segs) for g in protected_plants]

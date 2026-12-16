@@ -1,22 +1,5 @@
-# Spray zones of the buffer strategies
+# Earlier buffer comparison on larger grids
 
-Recorded zones of the 54 runs behind paper Table 2 and Table S14: 2 models (YOLO26n and ResUNet-50) × 3 strategies × 3 grids (20, 25 and 30 m tiles) × 3 seeds.
+This archive contains 54 zones for YOLO26n and ResUNet-50 on 20, 25 and 30 m grids with a 1.5 m margin. The **index.csv** identifies the model, strategy, grid and seed. Each GeoJSON feature has its field label in **map** and uses local metre coordinates.
 
-- **E1**: the model is trained on targets dilated by 1.5 m.
-- **E2**: the model is trained on the original outlines, without dilation.
-- **E3**: the predictions of the E2 model are dilated by 1.5 m after inference.
-
-## Files
-
-- `index.csv`: one run per row, with `zone_id`, `model`, `strategy`, `tile_size_m` and `seed`.
-- `<model>_<strategy>_t<size>m_s<seed>.geojson.gz` (for example `yolo26n_e3_t20m_s0`): one feature per field (`map` = `M1` or `M2`) with the final zone, in the `local_m` frame of [`dataset/`](../../dataset/README.md#reference-frame-local_m). These are the layers recorded by the original evaluation, only translated (coordinates rounded to 0.1 mm).
-
-The imagery and models of the grids are not in the package. To score each zone, use the evaluated area and the ground truth of the matching grid in [`dataset/grids/`](../../dataset/README.md#files):
-
-```bash
-uv run castor-eval zone-table
-```
-
-The command computes TR@60, TR@90 and W (m² of treated clean area per annotated plant) for each run and prints the mean over seeds per model, strategy and grid. TR@k and W follow the definitions in [`castor_eval/zones.py`](../../src/castor_eval/zones.py).
-
-License: [CC BY-NC 4.0](../../LICENSE).
+The [grid references](../../dataset/grids) contain the original footprints, crowns and exclusions. Run **uv run castor-eval zone-table** in the [historical checkout](../../dataset/README.md) to reproduce the 54-zone analysis using the original 1.5 m protocol. The current [10 m zones](../dgx_10m_1280/README.md) use their own ground truth and are the default for **castor-eval zone-table**.

@@ -30,7 +30,7 @@ MRR_SETTINGS: dict[str, Any] = {
     "rectangle_min_fill_ratio": 0.45,
     "rectangle_max_depth": 6,
 }
-"""Paper settings: the zone already includes the 1.5 m buffer, so MRR does not dilate it again."""
+"""Paper settings: the zone already includes the 1.0 m buffer, so MRR does not dilate it again."""
 
 
 @dataclass(frozen=True)

@@ -2,8 +2,7 @@
 
 Flow: on each map, predictions with confidence >= threshold are matched to the ground-truth
 plants; a plant with no matched prediction is a miss and a prediction with no plant is a false
-positive, except one that lies at least half over a real castor plant outside the ground truth
-(`excluded_plants.geojson`): that one counts neither as a hit nor as an error.
+positive.
 """
 
 from __future__ import annotations
@@ -14,24 +13,12 @@ from dataclasses import dataclass, field
 import numpy as np
 import numpy.typing as npt
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import unary_union
 
 from castor_eval.loading import Plant, Prediction
 from castor_eval.matching import match_greedy
 
 M2_PER_HA = 10_000.0
-IGNORE_MIN_FRACTION = 0.5
-"""Minimum fraction of a prediction over an excluded castor plant for it to be ignored."""
 BlockKey = tuple[str, int, int]
-
-
-def over_excluded(
-    geometry: BaseGeometry, excluded: BaseGeometry | None, min_fraction: float = IGNORE_MIN_FRACTION
-) -> bool:
-    """Whether at least `min_fraction` of the prediction's area lies over excluded castor plants."""
-    if excluded is None or geometry.area <= 0:
-        return False
-    return float(geometry.intersection(excluded).area) / float(geometry.area) >= min_fraction
 
 
 def block_key(map_id: str, geometry: BaseGeometry, block_m: float) -> BlockKey:
@@ -115,7 +102,6 @@ def _evaluate_map(
     plants: Sequence[Plant],
     params: tuple[float, float, float],
     tally: _Tally,
-    excluded: BaseGeometry | None = None,
 ) -> None:
     conf_threshold, iou_threshold, block_m = params
     kept = [p for p in predictions if p.confidence >= conf_threshold]
@@ -128,7 +114,7 @@ def _evaluate_map(
         tally.bump(map_id, plant.geometry_m, 0 if detected else 2, block_m)
         tally.add_plant(plant.size_class, detected)
     for pred_idx, prediction in enumerate(kept):
-        if pred_idx not in matches and not over_excluded(prediction.geometry_m, excluded):
+        if pred_idx not in matches:
             tally.bump(map_id, prediction.geometry_m, 1, block_m)
 
 
@@ -140,7 +126,6 @@ def evaluate_run(
     *,
     iou_threshold: float = 0.5,
     block_size_m: float = 20.0,
-    excluded: Mapping[str, Sequence[BaseGeometry]] | None = None,
 ) -> RunEvaluation:
     """Evaluate one seed with the strict rule (one to one, IoU >= `iou_threshold`).
 
@@ -152,8 +137,6 @@ def evaluate_run(
         conf_threshold: Minimum confidence (τ, from 0 to 1) to keep a prediction.
         iou_threshold: Minimum IoU (from 0 to 1) to match a prediction to a plant.
         block_size_m: Side of the bootstrap spatial block, in meters.
-        excluded: Real castor plants outside the ground truth, per map; an unmatched prediction
-            over them does not count as a false positive.
 
     Returns:
         Total, per-block and per-size-class counts, and the evaluated area in hectares.
@@ -165,15 +148,7 @@ def evaluate_run(
             (p for p in predictions if p.map_id == map_id), key=lambda p: -p.confidence
         )
         map_plants = [p for p in plants if p.map_id == map_id]
-        map_excluded = list((excluded or {}).get(map_id, ()))
-        _evaluate_map(
-            map_id,
-            map_predictions,
-            map_plants,
-            params,
-            tally,
-            unary_union(map_excluded) if map_excluded else None,
-        )
+        _evaluate_map(map_id, map_predictions, map_plants, params, tally)
     blocks = {key: Counts(*values) for key, values in tally.blocks.items()}
     totals = [sum(c[i] for c in tally.blocks.values()) for i in range(3)]
     area_ha = sum(float(fp.area) for fp in footprints_m.values()) / M2_PER_HA

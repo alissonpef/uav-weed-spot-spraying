@@ -1,8 +1,8 @@
 """Run YOLO-seg weights on the dataset tiles and save the predictions stitched on the map.
 
 Requires the `predict` extra (Ultralytics and OpenCV). Reproduces the paper's predictor: minimum
-confidence of 0.001, 1024 px input, masks at tile resolution (`retina_masks`), up to 300
-instances per tile, mask binarized at 0.5 and components smaller than 16 px² discarded. An
+confidence of 0.001, 1280 px input (10 m tiles), masks at tile resolution (`retina_masks`), up to
+300 instances per tile, mask binarized at 0.5 and components smaller than 25 px² discarded. An
 instance "touches the border" if it lies within 2 px of it.
 """
 
@@ -24,10 +24,10 @@ from castor_eval.loading import Tile, load_tiles
 from castor_eval.stitching import TileInstance, stitch
 
 MIN_CONFIDENCE = 0.001
-IMAGE_SIZE_PX = 1024
+IMAGE_SIZE_PX = 1280
 MAX_DETECTIONS = 300
 MASK_THRESHOLD = 0.5
-MIN_COMPONENT_AREA_PX = 16
+MIN_COMPONENT_AREA_PX = 25
 BORDER_MARGIN_PX = 2
 
 
@@ -100,7 +100,11 @@ def _tile_instances(result: Any, tile: Tile) -> list[TileInstance]:
 
 
 def _predict_map(
-    model: Any, tiles: list[Tile], images_dir: Path, device: str | None
+    model: Any,
+    tiles: list[Tile],
+    images_dir: Path,
+    device: str | None,
+    imgsz: int = IMAGE_SIZE_PX,
 ) -> list[TileInstance]:
     instances: list[TileInstance] = []
     for tile in sorted(tiles, key=lambda t: t.name):
@@ -110,7 +114,7 @@ def _predict_map(
         results = model.predict(
             str(image),
             conf=MIN_CONFIDENCE,
-            imgsz=IMAGE_SIZE_PX,
+            imgsz=imgsz,
             retina_masks=True,
             max_det=MAX_DETECTIONS,
             device=device,
@@ -122,7 +126,12 @@ def _predict_map(
 
 
 def predict_dataset(
-    weights: Path, dataset_dir: Path, output: Path, conf_threshold: float, device: str | None
+    weights: Path,
+    dataset_dir: Path,
+    output: Path,
+    conf_threshold: float,
+    device: str | None,
+    imgsz: int = IMAGE_SIZE_PX,
 ) -> None:
     """Predict every tile, stitch per map and write a GeoJSON in `local_m`.
 
@@ -134,6 +143,7 @@ def predict_dataset(
             in the file (the evaluator applies it); every instance with confidence >= 0.001
             is written.
         device: Ultralytics device (e.g. "cpu", "0"); `None` lets the library choose.
+        imgsz: Square inference resolution in pixels (default 1280 for 10 m tiles).
     """
     from ultralytics import YOLO
 
@@ -142,7 +152,9 @@ def predict_dataset(
     features = []
     for map_id in sorted({t.map_id for t in tiles}):
         map_tiles = [t for t in tiles if t.map_id == map_id]
-        for inst in _predict_map(model, map_tiles, dataset_dir / "samples" / "images", device):
+        for inst in _predict_map(
+            model, map_tiles, dataset_dir / "samples" / "images", device, imgsz
+        ):
             properties = {"map": map_id, "confidence": inst.confidence}
             features.append(
                 {"type": "Feature", "properties": properties, "geometry": mapping(inst.geometry_m)}

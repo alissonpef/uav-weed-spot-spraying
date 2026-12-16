@@ -10,7 +10,6 @@ from castor_eval.bootstrap import seed_mean_interval
 from castor_eval.loading import Plant, Prediction
 from castor_eval.zones import (
     build_zone,
-    load_excluded,
     load_footprints,
     load_zone_layer,
     missed_in_all,
@@ -55,19 +54,11 @@ def test_score_zone_measures_coverage_against_original_plants() -> None:
 
 def test_clean_area_is_outside_the_protected_ring_and_counts_per_plant() -> None:
     zones = {"M1": box(15, 5, 17, 7)}  # 4 m² away from any annotated plant
-    result = score_zone(zones, PLANTS, FOOTPRINTS, protection_radius_m=1.5)
+    result = score_zone(zones, PLANTS, FOOTPRINTS, protection_radius_m=1.0)
     assert result.clean_area_m2 == pytest.approx(4.0)
     assert result.clean_m2_per_plant == pytest.approx(2.0)
     assert result.clean_pct_of_zone == pytest.approx(100.0)
     assert result.clean_pct_of_footprint == pytest.approx(0.5)
-
-
-def test_excluded_plants_protect_area_but_do_not_count() -> None:
-    zones = {"M1": box(15, 5, 17, 7)}
-    excluded = {"M1": [box(15.5, 5.5, 16.5, 6.5)]}
-    result = score_zone(zones, PLANTS, FOOTPRINTS, excluded=excluded, protection_radius_m=1.5)
-    assert result.n_plants == 2
-    assert result.clean_area_m2 == pytest.approx(0.0)
 
 
 def test_recall_blocks_feed_the_bootstrap_and_missed_in_all() -> None:
@@ -89,7 +80,7 @@ def _write(path: Path, features: list[dict[str, object]], **extra: object) -> Pa
     return path
 
 
-def test_zone_layer_footprints_and_excluded_round_trip(tmp_path: Path) -> None:
+def test_zone_layer_and_footprints_round_trip(tmp_path: Path) -> None:
     feature = {"type": "Feature", "properties": {"map": "M1"}, "geometry": mapping(box(0, 0, 2, 2))}
     layer_path = _write(tmp_path / "Z.geojson.gz", [feature], zone_id="Z", seed=1)
     layer = load_zone_layer(layer_path)
@@ -99,5 +90,3 @@ def test_zone_layer_footprints_and_excluded_round_trip(tmp_path: Path) -> None:
     assert layer.zones["M1"].area == pytest.approx(4.0)
     footprints = load_footprints(_write(tmp_path / "f.geojson", [feature]))
     assert footprints["M1"].area == pytest.approx(4.0)
-    assert load_excluded(tmp_path / "missing.geojson") == {}
-    assert len(load_excluded(_write(tmp_path / "e.geojson", [feature, feature]))["M1"]) == 2

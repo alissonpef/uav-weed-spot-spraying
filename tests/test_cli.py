@@ -106,18 +106,18 @@ def test_zone_reports_recall_and_clean_area(
     a = write_predictions(tmp_path / "A_S0.geojson", [HIT_P1, HIT_P2], 0.5)
     b = write_predictions(tmp_path / "A_S1.geojson", ALL_HITS, 0.5)
     # Protection slightly larger than the radius: the 64-segment zone disc stays inside the ring.
-    argv = ["zone", str(a), str(b), "--dataset", str(dataset_dir), "--protection", "1.6"]
+    argv = ["zone", str(a), str(b), "--dataset", str(dataset_dir), "--protection", "1.1"]
     main([*argv, "--n-resamples", "50"])
     output = capsys.readouterr().out
     assert "A_S0: TR@60 66.7%  TR@90 66.7%" in output
     assert "A_S1: TR@60 100.0%  TR@90 100.0%" in output
-    assert "Zone with r = 1.5 m, frozen τ (2 seeds, 3 plants)" in output
+    assert "Zone with r = 1.0 m, frozen τ (2 seeds, 3 plants)" in output
     assert "plants below 90% in every seed: 0" in output
     assert "W 0.00 ± 0.00 m² per plant" in output
 
 
 def test_zone_table_scores_published_layers(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    dataset_dir: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     import json
 
@@ -133,21 +133,16 @@ def test_zone_table_scores_published_layers(
             "geometry": mapping(box(*bounds)),
         }
 
-    grid = tmp_path / "grids" / "t20m"
-    grid.mkdir(parents=True)
-    (grid / "footprint.geojson").write_text(collection([feature((0, 0, 40, 20))]), "utf-8")
-    plants = [feature((2, 2, 4, 4), plant_id="G1", full_area_m2=4.0)]
-    plants.append(feature((30, 12, 32, 14), plant_id="G2", full_area_m2=4.0))
-    (grid / "plants.geojson").write_text(collection(plants), "utf-8")
     zones = tmp_path / "zones"
     zones.mkdir()
     (zones / "index.csv").write_text(
-        "zone_id,model,strategy,tile_size_m,seed,source_run\nZ0,Model,E3,20.0,0,run\n", "utf-8"
+        "zone_id,model,strategy,seed,source_run\nZ0,Model,E3,0,run\n", "utf-8"
     )
     layer = collection([feature((1, 1, 5, 5)), feature((10, 10, 12, 12))])
     (zones / "Z0.geojson.gz").write_bytes(gzip.compress(layer.encode("utf-8")))
-    main(["zone-table", "--zones-dir", str(zones), "--grids-dir", str(tmp_path / "grids")])
-    assert "Model | E3 | 20 m: 50.0 50.0 2.0" in capsys.readouterr().out
+    main(["zone-table", "--zones-dir", str(zones), "--dataset", str(dataset_dir)])
+    output = capsys.readouterr().out
+    assert "Model | E3 | 33.3 | 33.3 |" in output
 
 
 def test_zone_threshold_override_keeps_low_confidence_plants(
