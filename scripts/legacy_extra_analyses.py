@@ -11,7 +11,7 @@ evaluator at commit 63ec3e2 reproduces the original 1.5 m protocol and exclusion
 3. Merges and fate of the false positives.
 4. Strict F1 as a function of the minimum IoU (0.3 to 0.7).
 5. Strict recall by crown size class.
-6. Zone as a function of the radius r (0 to 3 m) and of the threshold tau_z.
+6. Zone as a function of the radius r (0 to 2 m) and of the threshold tau_z.
 7. Cause of each plant with less than 90% coverage at r = 1.0 m.
 8. Strict F1 and TR@90 per field (M1 and M2).
 9. Whole-orthomosaic continuous evaluation (spray-zone comparison separated from MRR).
@@ -27,6 +27,7 @@ from pathlib import Path
 from shapely.geometry import box
 from shapely.ops import unary_union
 
+from castor_eval.cli import _index_groups
 from castor_eval.evaluation import evaluate_run
 from castor_eval.loading import footprints_by_map, load_plants, load_predictions, load_tiles
 from castor_eval.matching import match_greedy
@@ -56,12 +57,9 @@ def ms(values, d=1):
     )
 
 
-def runs(prefix, seeds):
-    """Load the predictions `<prefix>_s<seed>` from any subfolder of `predictions/`."""
-    return [load_predictions(next(PRED.rglob(f"{prefix}_s{s}.geojson.gz"))) for s in seeds]
-
-
-MAIN = runs("yolo26n_d4", range(3))
+historical_files = _index_groups(PRED)
+historical_files["Fixed ExGR"] = [PRED / "baseline" / "exgr_fixed.geojson.gz"]
+MAIN = [load_predictions(path) for path in historical_files["YOLO26n D4"]]
 
 # 1. Grid prescription: a cell is marked if any kept prediction touches it
 print("Historical exports, 1 m exploratory reference, all unmatched detections counted as FP")
@@ -140,20 +138,10 @@ print("\n== TR@50 with r=0:", ms([100 * e.coverage_recall(0.5) for e in ev0]))
 
 # 3. Merges and fate of the false positives
 print("\n== Merges (kept prediction covering >= 50% of 2+ plants) and FPs")
-CONFIGS = [
-    ("YOLO26n-seg D4", "yolo26n_d4", range(3)),
-    ("Mask R-CNN D4", "maskrcnn_d4", range(3)),
-    ("ResUNet-50 D4", "resunet50_d4", range(3)),
-    ("U-Net RGB+VARI D4", "unet_rgbvari_d4", range(3)),
-    ("U-Net RGB D4", "unet_rgb_d4", range(3)),
-    ("FPN D4", "fpn_d4", range(3)),
-    ("DeepLabV3+ D4", "deeplabv3p_d4", range(3)),
-    ("SegFormer D4", "segformer_d4", range(3)),
-    ("RGB index (ExG/ExGR/NGRDI)", "rgb_index", range(1)),
-]
-for name, prefix, seeds in CONFIGS:
+for name, files in historical_files.items():
     fused, fp_bg, fp_near, npred = [], [], [], []
-    for s in runs(prefix, seeds):
+    for path in files:
+        s = load_predictions(path)
         nf = nb = nn = nk = 0
         for map_id in footprints:
             kept = sorted(
@@ -190,20 +178,9 @@ for name, prefix, seeds in CONFIGS:
 
 # 4. Strict F1 as a function of the minimum IoU (models of Table I)
 IOU_THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7)
-print("\n== Strict F1 by minimum IoU (3 seeds): " + " | ".join(f"{t:.1f}" for t in IOU_THRESHOLDS))
-TABLE_1 = [
-    ("YOLO26n-seg D4", "yolo26n_d4", range(3)),
-    ("Mask R-CNN D4", "maskrcnn_d4", range(3)),
-    ("ResUNet-50 D4", "resunet50_d4", range(3)),
-    ("U-Net RGB+VARI D4", "unet_rgbvari_d4", range(3)),
-    ("U-Net RGB D4", "unet_rgb_d4", range(3)),
-    ("FPN D4", "fpn_d4", range(3)),
-    ("DeepLabV3+ D4", "deeplabv3p_d4", range(3)),
-    ("SegFormer D4", "segformer_d4", range(3)),
-    ("RGB index", "rgb_index", range(1)),
-]
-for name, prefix, seed_range in TABLE_1:
-    seeds = runs(prefix, seed_range)
+print("\n== Strict F1 by minimum IoU: " + " | ".join(f"{t:.1f}" for t in IOU_THRESHOLDS))
+for name, files in historical_files.items():
+    seeds = [load_predictions(path) for path in files]
     cells = []
     for iou in IOU_THRESHOLDS:
         f1 = [
@@ -270,7 +247,7 @@ for tau_z in (0.05, 0.10, 0.15, 0.20):
         f"tau_z = {tau_z:.2f}",
         [
             score_zone(
-                build_zone(s.predictions, min(tau_z, s.conf_threshold), footprints, BUFFER_M),
+                build_zone(s.predictions, tau_z, footprints, BUFFER_M),
                 plants,
                 footprints,
                 protection_radius_m=BUFFER_M,
@@ -376,8 +353,7 @@ if WM_DS.exists() and WM_PR.exists():
         )
 
     print(
-        "\n== Whole-orthomosaic MRR prescription post-processing "
-        "(separate from model comparison)"
+        "\n== Whole-orthomosaic MRR prescription post-processing (separate from model comparison)"
     )
     for (model, strat), items in groups.items():
         tr60s, tr90s, areas, wastes, ws, polys = [], [], [], [], [], []
@@ -404,8 +380,8 @@ if WM_DS.exists() and WM_PR.exists():
     print("\n== Positional error simulation on whole map (seed 0)")
     angles = [i * math.pi / 4.0 for i in range(8)]
     for label, fname in [
-        ("YOLO26n-seg D4 E3 spray zone", "yolo26n_d4_e3_t10m_s0.geojson.gz"),
-        ("YOLO26n-seg D4 E3 -> MRR", "yolo26n_d4_e3_t10m_s0_mrr.geojson.gz"),
+        ("YOLO26n-seg E3 spray zone", "yolo26n_e3_t30m_s0.geojson.gz"),
+        ("YOLO26n-seg E3 -> MRR", "yolo26n_e3_t30m_s0_mrr.geojson.gz"),
     ]:
         zpath = WM_PR / fname
         if not zpath.exists():
