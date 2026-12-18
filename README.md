@@ -20,7 +20,7 @@ The 31 completed runs include 30 neural runs and one deterministic index baselin
 | ResUNet-50 | 67.9 | 65.5 | 66.6 ± 8.6 | 58.8–74.9 | 21.4 |
 | Fixed NGRDI | 10.8 | 28.3 | 15.7 | 11.3–20.6 | 161.3 |
 
-SegFormer led on mean F1. The 95% paired interval for its difference from YOLO26n-seg was −1.6 to +6.8 percentage points. FPN had the fewest false positives per hectare.
+SegFormer, FPN, U-Net RGB and YOLO26n-seg form the top group. SegFormer led on mean F1, but its paired difference from YOLO26n-seg was +2.4 percentage points (95% CI −1.6 to +6.8; p = 0.27), and the FPN and U-Net RGB differences from YOLO26n-seg were smaller. FPN had the fewest false positives per hectare. YOLO26n-seg was 9.4 points above Mask R-CNN (95% CI 3.7 to 15.0; p = 0.004) and 11.8 points above ResUNet-50 (95% CI 6.9 to 16.5; p < 0.001). The ResUNet-50 checkpoint was selected by validation TR@60 for the spray zone, not for counting. YOLO26n-seg recall was 79.2% on the 128 adult crowns, 40.7% on the nine medium crowns and 0% on the single young crown.
 
 The spray table scores 20 exported zones before MRR on the same 138 crowns. E1 learns buffered targets. E2 and E3 share weights trained on the original crowns. E2 uses undilated predictions and E3 applies a 1 m margin. The validation threshold is selected separately for each route by pixel Dice against its own target (original crowns for E2, buffered crowns for E1 and E3). Four of the six neural E2/E3 seed pairs use different thresholds. The 24.4 percentage point difference in YOLO TR@90 compares the complete routes. The deterministic NGRDI rule was evaluated with and without dilation. TR@60 and TR@90 measure how many crowns reach the corresponding coverage fraction. Area is the percentage of the evaluated footprint inside the zone. Waste is the footprint percentage inside the zone and outside the union of annotated crowns buffered by 1 m. The same reference is used for Dice and Waste in every row. W expresses waste in m² per annotated plant.
 
@@ -35,7 +35,9 @@ The spray table scores 20 exported zones before MRR on the same 138 crowns. E1 l
 | Fixed NGRDI | E2 | 70.3 | 46.4 | 17.719 | 14.256 | 0.265 | 20.55 |
 | Fixed NGRDI | E3 | 78.3 | 77.5 | 38.483 | 31.837 | 0.284 | 45.90 |
 
-For YOLO26n-seg E3, MRR generated about 104 polygons per seed and increased the area from 8.91% to 13.45% of the test footprint. TR@90 rose to 96.6%. These measurements describe geometric coverage on the sampled tiles.
+For YOLO26n-seg E3, MRR generated about 104 polygons per seed and increased the area from 8.91% to 13.45% of the test footprint. TR@90 rose to 96.6%. These measurements describe geometric coverage on the sampled tiles. Because 161 of the 208 tiles contain castor bean, the 1 m reference covers 8.4% of the footprint, so the 91.6% that broadcast spraying would treat outside it understates the waste over a whole field.
+
+To separate contour error from the margin, the YOLO26n-seg plant maps at their counting thresholds were dilated by radii from 0 to 2 m. TR@90 rose from 73.4% without a margin to 93.0% at 0.25 m and 94.7% at 1 m, while the zone grew from 2.65% to 4.21% and 9.60% of the footprint (18.53% at 2 m). From 0.25 m to 1.5 m, the same two crowns stayed below 90% coverage in every seed. No prediction touches either of them: one is the only young crown (0.22 m²) and the other is a 98 m² patch.
 
 ![All evaluated footprints of the two blind test fields](figures/fig_dgx_footprints.png)
 
@@ -47,11 +49,13 @@ Install with Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 uv sync
 uv run castor-eval dgx-map-table
 uv run castor-eval dgx-map-table --compare SegFormer YOLO26n-seg
+uv run castor-eval dgx-map-table --compare YOLO26n-seg "Mask R-CNN"
+uv run castor-eval dgx-map-table --compare YOLO26n-seg ResUNet-50
 uv run castor-eval zone-table
 uv run python scripts/extra_analyses.py
 ```
 
-The map command rebuilds strict metrics and intervals from the DGX block counts. The zone command recomputes the spatial metrics from the GeoJSON layers. The extra analyses report YOLO recall by crown size, paired E2/E3 thresholds and coverage, and the broadcast reference on the same footprint. In PowerShell, you can also check the three YOLO seeds directly against the ground truth.
+The map command rebuilds strict metrics and intervals from the DGX block counts. The zone command recomputes the spatial metrics from the GeoJSON layers. The extra analyses report YOLO recall by crown size, paired E2/E3 thresholds and coverage, the broadcast reference on the same footprint, the seed spread of every zone route, the radius sweep and the crowns that no seed covers. In PowerShell, you can also check the three YOLO seeds directly against the ground truth.
 
 ```powershell
 $maps = @(Get-ChildItem predictions/dgx_10m_1280/H12_Y26N_T10M_D4_S?.geojson.gz | ForEach-Object FullName)
