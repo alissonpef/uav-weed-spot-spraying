@@ -3,11 +3,6 @@ local/
 *.tif
 *.tiff
 
-# Internal manuscript review
-/Mamona_leitura_comentada.txt
-/Mamona_observacoes.md
-/Paper_Mamona_IGARSS2027_comentado.pdf
-
 # Python and tooling
 __pycache__/
 *.py[cod]
