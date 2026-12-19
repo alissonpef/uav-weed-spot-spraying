@@ -112,8 +112,11 @@ Academic contributions (fixes to the evaluator, new unit tests or documentation 
 
 ### Contributors
 
-<a href="https://github.com/alissonpef/uav-weed-spot-spraying/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=alissonpef/uav-weed-spot-spraying" alt="Project contributors" />
+<a href="https://github.com/alissonpef" title="alissonpef">
+  <img src="https://avatars.githubusercontent.com/u/113950309?v=4&s=64" width="48" height="48" alt="@alissonpef" />
+</a>
+<a href="https://github.com/CodeWracker" title="CodeWracker">
+  <img src="https://avatars.githubusercontent.com/u/42501669?v=4&s=64" width="48" height="48" alt="@CodeWracker" />
 </a>
 
 ---
