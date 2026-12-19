@@ -1,8 +1,8 @@
 # Castor bean mapping and spot spraying in sugarcane
 
-This repository contains the evaluation code and material for the IGARSS 2027 manuscript. The December 2026 DGX experiment used 10 × 10 m RGB tiles at 1,280 × 1,280 px, 10% overlap, and a 1 m spray margin. Two fields were reserved for blind testing. Of the 208 test tiles, 161 have a castor bean label and 47 have none. Together the tiles cover 1.99 ha after removing overlaps and contain 138 unique annotated castor bean plants.
+This repository contains the evaluation code and material for the IGARSS 2027 manuscript. The December 2026 DGX experiment used 10 × 10 m RGB cutouts at 1,280 × 1,280 px with 10% overlap (referred to as *tiles* during training/validation and sliding *windows* during inference) and a 1 m spray margin. Two fields were reserved for blind testing. Of the 208 test windows, 161 have a castor bean label and 47 have none. Together the windows cover 1.99 ha after removing overlaps and contain 138 unique annotated castor bean plants.
 
-![Observed example from the DGX test set showing the annotated crown, stitched plant map, E3 spray zone and MRR polygon](figures/fig_dgx_flow.png)
+![End-to-end pipeline on blind test field M2: mapping flight, detected castor bean plants, E3 spray zone with 1 m margin and MRR polygons, full-polygon swath coverage, and field-level flight route from A to B](figures/fig_workflow.png)
 
 ## Results
 
@@ -35,11 +35,30 @@ The spray table scores 20 exported zones before MRR on the same 138 crowns. E1 l
 | Fixed NGRDI | E2 | 70.3 | 46.4 | 17.719 | 14.256 | 0.265 | 20.55 |
 | Fixed NGRDI | E3 | 78.3 | 77.5 | 38.483 | 31.837 | 0.284 | 45.90 |
 
-For YOLO26n-seg E3, MRR generated about 104 polygons per seed and increased the area from 8.91% to 13.45% of the test footprint. TR@90 rose to 96.6%. These measurements describe geometric coverage on the sampled tiles. Because 161 of the 208 tiles contain castor bean, the 1 m reference covers 8.4% of the footprint, so the 91.6% that broadcast spraying would treat outside it understates the waste over a whole field.
+For YOLO26n-seg E3, MRR generated about 104 polygons per seed and increased the area from 8.91% to 13.45% of the test footprint. TR@90 rose to 96.6%. These measurements describe geometric coverage on the sampled windows. Because 161 of the 208 windows contain castor bean, the 1 m reference covers 8.4% of the footprint, so the 91.6% that broadcast spraying would treat outside it understates the waste over a whole field.
 
 To separate contour error from the margin, the YOLO26n-seg plant maps at their counting thresholds were dilated by radii from 0 to 2 m. TR@90 rose from 73.4% without a margin to 93.0% at 0.25 m and 94.7% at 1 m, while the zone grew from 2.65% to 4.21% and 9.60% of the footprint (18.53% at 2 m). From 0.25 m to 1.5 m, the same two crowns stayed below 90% coverage in every seed. No prediction touches either of them: one is the only young crown (0.22 m²) and the other is a 98 m² patch.
 
 ![All evaluated footprints of the two blind test fields](figures/fig_dgx_footprints.png)
+
+## Supplementary Material
+
+Additional visual material from the current protocol that did not fit in the 4-page manuscript (December 2026 DGX experiment: 10 m tiles/windows, 1,280 px, pure D4 augmentation, 1 m spray margin).
+
+<details>
+  <summary><strong>Spatial Split, Crown Classes and DGX Test Close-Up</strong></summary>
+  <br />
+
+<p align="center"><img src="figures/fig_spatial_split.png" alt="Spatial split into 40 m blocks with a guard band" width="85%" /></p>
+<p align="center"><em><strong>Spatial block split.</strong> Contiguous 40 × 40 m validation blocks with overlapping training tiles discarded to avoid spatial autocorrelation, plus the blind test fields M1 (74 plants) and M2 (64 plants).</em></p>
+
+<p align="center"><img src="figures/fig_crown_classes.jpg" alt="Crown classes" width="85%" /></p>
+<p align="center"><em><strong>Crown-size classes</strong> (seedling &lt; 0.10 m², young 0.10–0.30 m², medium 0.30–0.80 m² and adult ≥ 0.80 m²). Adult crowns make up 92.8% of the blind test set.</em></p>
+
+<p align="center"><img src="figures/fig_dgx_flow.png" alt="Observed example from the DGX test set showing the annotated crown, stitched plant map, E3 spray zone and MRR polygon" width="85%" /></p>
+<p align="center"><em><strong>Close-up example from the DGX 10 m test set:</strong> annotated crown, stitched plant map across overlapping windows, E3 spray zone (1 m margin) and MRR polygon.</em></p>
+
+</details>
 
 ## Reproduce the tables
 
